@@ -22,8 +22,8 @@
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "CLAUDE_EFFORT": "low",
     // ElevenLabs voice IDs. Coach: Twilio's default en-GB voice.
-    "SCAMMER_VOICE": "onwK4e9ZLuTAKqWW03F9",
-    "COACH_VOICE": "Fahco4VZzobUeiPqni1S",
+    "SCAMMER_VOICE": "ZF6FPAbjXT4488VcRRnw-v4-0.35_0.8",
+    "COACH_VOICE": "Fahco4VZzobUeiPqni1S-v4-0.5_0.8",
     "TTS_PROVIDER": "ElevenLabs",
     "TTS_LANGUAGE": "en-GB",
     "TRANSCRIPTION_PROVIDER": "Deepgram",

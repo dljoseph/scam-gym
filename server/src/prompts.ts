@@ -5,7 +5,7 @@
 // and the FCA publish in their public fraud-awareness guidance.
 
 export const BANK_NAME = "Northgate Bank";
-export const SCAMMER_NAME = "Daniel";
+export const SCAMMER_NAME = "Sophie";
 export const COACH_NAME = "Sam";
 
 const SPEECH_RULES = `How you speak:

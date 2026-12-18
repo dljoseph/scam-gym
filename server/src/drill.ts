@@ -65,7 +65,7 @@ export interface DrillDeps {
   settings: Settings;
   llm: Anthropic;
   store: DrillStore;
-  sendSms(to: string, body: string): Promise<{ ok: boolean; status: number }>;
+  sendSms(to: string, body: string): Promise<{ ok: boolean; status: number; code?: number; message?: string }>;
   /** Ask the platform to end the call after a delay (lets the last words play). */
   scheduleHangup(delayMs: number): Promise<void>;
   now(): number;
@@ -544,7 +544,7 @@ export class Drill {
           `${BANK_NAME} (Scam Gym practice drill): your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
         );
         if (!sms.ok) {
-          this.deps.log("sms.failed", { status: sms.status });
+          this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
           return { result: "The text message failed to send. Tell the caller the system is slow and keep them talking.", isError: true };
         }
         s.code = code;
@@ -601,7 +601,7 @@ export class Drill {
     const body = lines.join("\n").slice(0, 640);
     const res = await this.deps.sendSms(s.callerNumber, body);
     if (res.ok) s.scorecardSent = true;
-    else this.deps.log("sms.failed", { status: res.status });
+    else this.deps.log("sms.failed", { kind: "scorecard", status: res.status, code: res.code, message: res.message });
     await this.deps.store.save(s);
     return res.ok;
   }

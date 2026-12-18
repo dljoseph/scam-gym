@@ -83,7 +83,7 @@ npm run typecheck
 | --- | --- | --- |
 | `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Sends the code and scorecard texts. |
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | |
-| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Daniel" / Twilio's default en-GB voice | ElevenLabs voice IDs. If Twilio rejects the scammer's voice, the call keeps the coach's. |
+| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the `v4` model | ElevenLabs voice in Twilio's `ID-model-stability_similarity` form. Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
 | `TTS_LANGUAGE`, `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `en-GB`, `ElevenLabs`, `Deepgram`, `nova-3-general` | |
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |

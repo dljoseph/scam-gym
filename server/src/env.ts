@@ -63,8 +63,8 @@ export function settings(env: Env): Settings {
     // ElevenLabs voices. The coach default is Twilio's default en-GB voice, so
     // the call always has a working voice even if the scammer's voice is
     // rejected (Twilio then keeps the previous voice).
-    scammerVoice: env.SCAMMER_VOICE || "onwK4e9ZLuTAKqWW03F9",
-    coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S",
+    scammerVoice: env.SCAMMER_VOICE || "ZF6FPAbjXT4488VcRRnw-v4-0.35_0.8",
+    coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S-v4-0.5_0.8",
     ttsProvider: env.TTS_PROVIDER || "ElevenLabs",
     language: env.TTS_LANGUAGE || "en-GB",
     transcriptionProvider: env.TRANSCRIPTION_PROVIDER || "Deepgram",
