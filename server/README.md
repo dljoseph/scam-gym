@@ -29,7 +29,8 @@ Limits: 14 caller turns in the scam phase, 10 minutes per call (a Durable Object
 
 ## Claude settings
 
-- Model: `CLAUDE_MODEL`, default `claude-sonnet-5-5`. For Sonnet 5.5 the server sends `thinking: {type: "between_tools"}` (thinking off) and `effort: "low"` for speed, with server-side fallback (`fallbacks: "default"`). Haiku 5.5 and Opus 5.5 are handled too, if you want to trade speed against quality.
+- Models: the scammer uses `SCAMMER_MODEL` (`claude-haiku-5-5` in `wrangler.jsonc`), because her replies must start fastest; the coach uses `CLAUDE_MODEL` (`claude-sonnet-5-5`). For Sonnet 5.5 the server sends `thinking: {type: "between_tools"}` (thinking off) and `effort: "low"` for speed, with server-side fallback (`fallbacks: "default"`); for Haiku 5.5, thinking off. Opus 5.5 is handled too.
+- If the scammer's reply hasn't started after `FILLER_AFTER_MS` (1,000 ms), she says a short "Okay." or "Right." first, as a call-centre agent would, and a matching "Okay," at the start of the reply is dropped. `turn.done` logs `firstTokenMs`, the model, any filler, and cache read and write tokens for each turn.
 - Prompt caching on the system prompt and the growing conversation.
 - A refusal in the scam phase ends the drill gracefully and hands over to the coach.
 
@@ -81,8 +82,11 @@ npm run typecheck
 
 | Name | Default | Notes |
 | --- | --- | --- |
-| `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Sends the code and scorecard texts. |
-| `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | |
+| `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Places calls, and texts US (+1) numbers. |
+| `TWILIO_MESSAGING_SERVICE_SID` | the "Scam Gym drill texts" service | Texts every non-US number from the alphanumeric sender "ScamGym". UK networks reject texts from overseas numbers (Twilio error 21612). Not a secret. |
+| `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | The coach's model, and the default for the scammer. |
+| `SCAMMER_MODEL` | `claude-haiku-5-5` | The scammer's model. |
+| `FILLER_AFTER_MS` | `1000` | `0` turns the filler off. |
 | `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the `v4` model | ElevenLabs voice in Twilio's `ID-model-stability_similarity` form. Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
 | `SCAMMER_VOICE_US` / `COACH_VOICE_US` | ElevenLabs "Rachel" / Twilio's default en-US voice, both on `v4` | Voices for +1 numbers. |
 | `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `ElevenLabs`, `Deepgram`, `nova-3-general` | The language (en-GB or en-US) follows the drilled number: +1 is US, anything else UK. |
