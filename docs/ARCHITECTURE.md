@@ -1,0 +1,34 @@
+# Scam Gym architecture
+
+![Scam Gym architecture](architecture.png)
+
+> Planned design, December 2026. This document will be updated as the build lands.
+
+## The shape of a drill
+
+A drill is a single phone call with two characters on it: a scam caller, then a coach. Twilio Conversation Relay owns all the audio (speech-to-text, text-to-speech and turn-taking), so our server only ever exchanges text with Twilio and with Claude.
+
+1. **Call starts.** Either the caller rings the Scam Gym number, or they press **Call me** on the web page, which hits `POST /call` and asks Twilio to ring them.
+2. **TwiML.** Twilio's voice webhook hits `POST /twiml`, which answers with `<Connect><ConversationRelay url="wss://…/relay">`, choosing the scammer's voice and turn-taking settings.
+3. **Conversation loop.** Conversation Relay streams the caller's words over the WebSocket. The server keeps a per-call drill state and a timestamped transcript, sends each turn to Claude with streaming on, and relays Claude's tokens back to Twilio as they arrive so speech starts quickly. Interruptions from either side are handled by Conversation Relay and reflected in the transcript.
+4. **Tool calls.** Claude can call tools during the call:
+   - `send_security_code` sends a harmless one-time code to the caller by SMS (Twilio Programmable Messaging).
+   - `end_drill(outcome)` records whether the caller read the code back (lose) or refused or hung up (win).
+   - `send_scorecard` texts the caller a short summary after the debrief.
+5. **Switch to coach.** On `end_drill`, the server uses Conversation Relay's Dynamic Configuration to change voice mid-call and swaps Claude's system prompt to the coach, who walks through the red flags using the transcript timestamps.
+
+## Components
+
+| Component | Where it runs | Notes |
+| --- | --- | --- |
+| "Call me" page | Static site on Hostinger | Plain HTML, posts the caller's number to `POST /call`. |
+| Scam Gym server | Node.js host that accepts inbound WebSockets | Twilio needs a public `wss://` endpoint. Hostinger shared hosting doesn't allow inbound WebSockets, so this runs elsewhere. |
+| Twilio | Twilio cloud | Programmable Voice, Conversation Relay, Programmable Messaging. |
+| Claude | Anthropic API | Streaming responses with tool use. Model set by `CLAUDE_MODEL`. |
+
+## Safety
+
+- Fictional brands only. Scam scripts follow patterns already published in public fraud-awareness guidance.
+- The server never asks for real card numbers, PINs or passwords. Digit runs are redacted from logs and transcripts.
+- Outbound drill calls only go to a number that the person entered themselves.
+- Secrets live in environment variables (see `.env.example`), never in the repo.
