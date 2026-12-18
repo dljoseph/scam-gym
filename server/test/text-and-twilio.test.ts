@@ -2,6 +2,7 @@ import twilio from "twilio";
 import { describe, expect, it } from "vitest";
 import { readOutCode, redact, spokenDigits } from "../src/text";
 import {
+  smsSender,
   conversationRelayTwiml,
   isValidRelayToken,
   isValidTwilioRequest,
@@ -90,5 +91,14 @@ describe("TwiML", () => {
     expect(xml).toContain('welcomeGreetingInterruptible="none"');
     expect(xml).toContain('ignoreBackchannel="true"');
     expect(xml).toContain('turnDetection="true"');
+  });
+});
+
+describe("SMS sender", () => {
+  const env = { TWILIO_PHONE_NUMBER: "+17792047816", TWILIO_MESSAGING_SERVICE_SID: "MG123" } as any;
+  it("texts UK numbers from the alphanumeric sender and US numbers from the +1 number", () => {
+    expect(smsSender(env, "+447700900123")).toEqual({ MessagingServiceSid: "MG123" });
+    expect(smsSender(env, "+15555550100")).toEqual({ From: "+17792047816" });
+    expect(smsSender({ ...env, TWILIO_MESSAGING_SERVICE_SID: "" }, "+447700900123")).toEqual({ From: "+17792047816" });
   });
 });

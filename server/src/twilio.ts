@@ -160,8 +160,20 @@ export interface SmsResult {
   message?: string;
 }
 
+/**
+ * UK networks reject texts from overseas long codes (Twilio error 21612), so
+ * non-US numbers are texted through a Messaging Service whose sender is the
+ * alphanumeric ID "ScamGym". US numbers get the drill's own +1 number.
+ */
+export function smsSender(env: Env, to: string): Record<string, string> {
+  if (!to.startsWith("+1") && env.TWILIO_MESSAGING_SERVICE_SID) {
+    return { MessagingServiceSid: env.TWILIO_MESSAGING_SERVICE_SID };
+  }
+  return { From: env.TWILIO_PHONE_NUMBER };
+}
+
 export async function sendSms(env: Env, to: string, body: string): Promise<SmsResult> {
-  const res = await twilioPost(env, "Messages.json", { To: to, From: env.TWILIO_PHONE_NUMBER, Body: body });
+  const res = await twilioPost(env, "Messages.json", { To: to, ...smsSender(env, to), Body: body });
   if (res.ok) {
     // Drain the body so the connection can be reused.
     await res.arrayBuffer();

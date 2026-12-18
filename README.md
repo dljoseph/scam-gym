@@ -9,7 +9,7 @@ Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio
 ## How a drill works
 
 1. You ring the Scam Gym number, or tap **Call me** on the web page. A short intro says a drill is starting.
-2. A caller from **"your bank's fraud team"** warns you about a suspicious payment. No bank is ever named, just as real scammers often avoid it, and the drill is localised to your number: pounds and British English for +44, dollars and American English for +1. It creates urgency, handles your objections and talks over you, the way real scammers do.
+2. A caller from **"your bank's fraud team"** warns you about a suspicious payment: a £1 "test" charge, then a bigger one on hold at a shop you'll recognise, such as Amazon. No bank is ever named, just as real scammers often avoid it, and the drill is localised to your number: pounds and British English for +44, dollars and American English for +1. It creates urgency, handles your objections and talks over you, the way real scammers do.
 3. Mid-call, it texts you a harmless one-time code and pushes you to read it back "to verify your identity".
 4. Read it out and you lose. Say you'll ring your bank on the number on your card, or hang up, and you win.
 5. The voice changes to a friendly coach, who debriefs you on the red flags and texts you a scorecard.
@@ -22,7 +22,7 @@ Older people and the families who worry about them, bank customer-education team
 
 - **Programmable Voice + Conversation Relay** for real-time speech-to-text, text-to-speech and turn-taking, streamed over a WebSocket to our call server on Cloudflare Workers (one Durable Object per call). We rely on Smart Turn Detection, interruption handling and `ignoreBackchannel`.
 - **Conversation Relay Dynamic Configuration** to switch voice and persona mid-call, from scammer to coach.
-- **Programmable Messaging (SMS)**, triggered by a Claude tool call, for the one-time code during the call and the scorecard afterwards.
+- **Programmable Messaging (SMS)**, triggered by a Claude tool call, for the one-time code during the call and the scorecard afterwards. UK numbers get their texts from the alphanumeric sender "ScamGym" through a Messaging Service, because UK networks reject texts from overseas numbers.
 - **Voice API outbound calls** for the hosted "Call me" trigger.
 
 The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API.

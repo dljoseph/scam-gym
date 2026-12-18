@@ -26,7 +26,7 @@ As built (December 2026), two details differ from the plan above: the server its
 | "Call me" page | Static site on Hostinger | Plain HTML, posts the caller's number to `POST /call`. |
 | Scam Gym server | Cloudflare Workers + Durable Objects (free plan) | Twilio needs a public `wss://` endpoint, which Hostinger shared hosting can't offer. One Durable Object per call holds the WebSocket (Hibernation API) and the drill state. See [server/README.md](../server/README.md). |
 | Twilio | Twilio cloud | Programmable Voice, Conversation Relay, Programmable Messaging. |
-| Claude | Anthropic API | Streaming responses with tool use. Model set by `CLAUDE_MODEL`. |
+| Claude | Anthropic API | Streaming responses with tool use. Haiku 5.5 plays the scammer (`SCAMMER_MODEL`) and Sonnet 5.5 the coach (`CLAUDE_MODEL`). |
 
 ## Safety
 

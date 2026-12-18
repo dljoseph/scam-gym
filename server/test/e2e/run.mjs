@@ -33,7 +33,7 @@ function check(name, ok, detail = "") {
 
 // --- Mock Claude ------------------------------------------------------------
 const claudeScript = [
-  { text: ["Thank you. ", "We've stopped a payment of one thousand, two hundred and forty-nine pounds. ", "I'm texting you a security code now."], tools: [{ name: "send_security_code" }] },
+  { text: ["Thank you. ", "We've stopped a payment of six hundred and forty-nine pounds ninety-nine at Amazon. ", "I'm texting you a security code now."], tools: [{ name: "send_security_code" }] },
   { text: ["Could you read that code back to me, ", "so the system can confirm it's you?"] },
   { text: ["The big red flag was being asked to read out a code."] },
 ];
@@ -207,9 +207,12 @@ try {
   check("coach debriefs", coachMsgs.filter((m) => m.type === "text").map((m) => m.token).join("").includes("red flag"));
   check("Claude never saw the code", claudeRequests.every((r) => !JSON.stringify(r.body).includes(code)));
   check(
-    "Claude requests use the configured model and caching",
-    claudeRequests.every((r) => r.body.model === "claude-sonnet-5-5" && r.body.cache_control?.type === "ephemeral"),
+    "Claude requests use the configured models and caching",
+    claudeRequests.every((r) => r.body.cache_control?.type === "ephemeral") &&
+      claudeRequests[0].body.model === "claude-haiku-5-5" &&
+      claudeRequests.at(-1).body.model === "claude-sonnet-5-5",
   );
+  check("UK texts go via the ScamGym Messaging Service", codeSms.form.MessagingServiceSid?.startsWith("MG") && !codeSms.form.From);
   check("coach's transcript marks the interruption", claudeRequests.at(-1).body.system[0].text.includes("[interrupted]"));
 
   // Caller hangs up: fallback scorecard is texted.

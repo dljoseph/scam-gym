@@ -6,6 +6,8 @@ import { mockClaudeFetch } from "./mock-claude.mjs";
 
 export const TEST_SETTINGS: Settings = {
   model: "claude-sonnet-5-5",
+  scammerModel: "claude-sonnet-5-5",
+  fillerAfterMs: 0,
   effort: "low",
   scammerVoice: "scammer-voice",
   coachVoice: "coach-voice",
@@ -26,7 +28,13 @@ export interface Reply {
   chunkDelayMs?: number;
 }
 
-export function createHarness(script: Reply[], overrides: Partial<Settings> = {}) {
+export interface HarnessOptions {
+  random?: () => number;
+  /** Make every text fail the way Twilio rejects one (default: texts succeed). */
+  smsFails?: boolean;
+}
+
+export function createHarness(script: Reply[], overrides: Partial<Settings> = {}, options: HarnessOptions = {}) {
   const claude = mockClaudeFetch(script);
   const sent: Record<string, any>[] = [];
   const sms: { to: string; body: string }[] = [];
@@ -51,12 +59,13 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
       },
       sendSms: async (to, body) => {
         sms.push({ to, body });
-        return { ok: true, status: 201 };
+        return options.smsFails ? { ok: false, status: 400, code: 21612, message: "rejected" } : { ok: true, status: 201 };
       },
       scheduleHangup: async (ms) => {
         hangups.push(ms);
       },
       now: () => Date.now(),
+      random: options.random,
       log: (event, data) => logs.push({ event, data }),
     },
     { send: (data: string) => sent.push(JSON.parse(data)) },
