@@ -3,6 +3,7 @@
 //   POST /twiml   Twilio voice webhook. Answers with <Connect><ConversationRelay>.
 //   GET  /relay   Conversation Relay WebSocket, handed to the call's Durable Object.
 //   POST /call    "Call me" trigger for the web page: Twilio rings the visitor.
+//   POST /test-sms  Texts a number one fixed message, to check texts arrive.
 //   GET  /health  Liveness check.
 
 import { settings, voiceFor, type Env } from "./env";
@@ -16,6 +17,7 @@ import {
   isValidTwilioRequest,
   relayToken,
   sayAndHangupTwiml,
+  sendSms,
 } from "./twilio";
 
 export { CallSession } from "./call-session";
@@ -36,6 +38,9 @@ export default {
         case "/call":
           if (request.method === "OPTIONS") return corsPreflight(request, env);
           return request.method === "POST" ? await handleCallMe(request, env) : methodNotAllowed();
+        case "/test-sms":
+          if (request.method === "OPTIONS") return corsPreflight(request, env);
+          return request.method === "POST" ? await handleTestSms(request, env) : methodNotAllowed();
         default:
           return new Response("Not found", { status: 404 });
       }
@@ -109,8 +114,8 @@ async function handleRelay(request: Request, env: Env): Promise<Response> {
   return stub.fetch(request);
 }
 
-async function handleCallMe(request: Request, env: Env): Promise<Response> {
-  const cors = corsHeaders(request, env);
+/** Reads and checks the "to" number for /call and /test-sms. */
+async function readNumber(request: Request, env: Env): Promise<{ to: string } | { error: string }> {
   let to = "";
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
@@ -124,12 +129,41 @@ async function handleCallMe(request: Request, env: Env): Promise<Response> {
   to = to.replace(/[\s()-]/g, "");
 
   if (!/^\+[1-9]\d{7,14}$/.test(to)) {
-    return json({ ok: false, error: "Enter your number in international format, for example +447700900123." }, 400, cors);
+    return { error: "Enter your number in international format, for example +447700900123." };
   }
   const prefixes = (env.ALLOWED_DIAL_PREFIXES ?? "+1,+44").split(",").map((p) => p.trim()).filter(Boolean);
   if (!prefixes.some((p) => to.startsWith(p))) {
-    return json({ ok: false, error: "Sorry, Scam Gym can't call that country yet." }, 400, cors);
+    return { error: "Sorry, Scam Gym can't call that country yet." };
   }
+  return { to };
+}
+
+/**
+ * Sends one fixed, harmless text so a tester can check that texts reach their
+ * phone before a drill. Same guards as /call, and at most 2 a number a day.
+ */
+async function handleTestSms(request: Request, env: Env): Promise<Response> {
+  const cors = corsHeaders(request, env);
+  const number = await readNumber(request, env);
+  if ("error" in number) return json({ ok: false, error: number.error }, 400, cors);
+  const limiter = env.CALL_LIMITER.get(env.CALL_LIMITER.idFromName("global")) as DurableObjectStub<CallLimiter>;
+  const limit = await limiter.take(`sms:${number.to}`, 2, Number(env.CALLS_PER_DAY ?? 50) || 50);
+  if (!limit.ok) return json({ ok: false, error: "That number has had its test texts for today." }, 429, cors);
+  const res = await sendSms(
+    env,
+    number.to,
+    "Scam Gym test: texts from Scam Gym are reaching your phone. You don't need to reply.",
+  );
+  console.log(JSON.stringify({ event: "test_sms.sent", ok: res.ok, status: res.status, code: res.code, message: res.message }));
+  if (!res.ok) return json({ ok: false, error: "Twilio didn't accept the text.", code: res.code }, 502, cors);
+  return json({ ok: true, message: "Test text sent." }, 200, cors);
+}
+
+async function handleCallMe(request: Request, env: Env): Promise<Response> {
+  const cors = corsHeaders(request, env);
+  const number = await readNumber(request, env);
+  if ("error" in number) return json({ ok: false, error: number.error }, 400, cors);
+  const to = number.to;
 
   const limiter = env.CALL_LIMITER.get(env.CALL_LIMITER.idFromName("global")) as DurableObjectStub<CallLimiter>;
   const limit = await limiter.take(

@@ -11,6 +11,7 @@ It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/c
 | `POST /twiml` | Twilio voice webhook | Checks `X-Twilio-Signature`, then answers with `<Connect><ConversationRelay>`: en-GB, ElevenLabs voice, Deepgram, turn detection, `ignoreBackchannel`, and a safety intro as the welcome greeting. |
 | `GET /relay` | Conversation Relay | WebSocket. The URL carries a signed, call-bound token (30 minutes), so nobody else can open a socket and spend Claude tokens. Handed to the call's Durable Object. |
 | `POST /call` | "Call me" button | Twilio rings the visitor. E.164 numbers only, an allow list of country prefixes (`+1,+44`), 3 calls per number and 50 per day, CORS for the landing page. |
+| `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44..."}`) to check texts arrive. Same guards as `/call`, 2 texts per number per day. |
 | `GET /health` | You | Liveness check. |
 
 ## How a call flows
