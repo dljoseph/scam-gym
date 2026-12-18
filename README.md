@@ -9,7 +9,7 @@ Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio
 ## How a drill works
 
 1. You ring the Scam Gym number, or tap **Call me** on the web page. A short intro says a drill is starting.
-2. A caller from the fraud team at **Northgate Bank** (a fictional bank) warns you about a suspicious payment. It creates urgency, handles your objections and talks over you, the way real scammers do.
+2. A caller from **"your bank's fraud team"** warns you about a suspicious payment. No bank is ever named, just as real scammers often avoid it, and the drill is localised to your number: pounds and British English for +44, dollars and American English for +1. It creates urgency, handles your objections and talks over you, the way real scammers do.
 3. Mid-call, it texts you a harmless one-time code and pushes you to read it back "to verify your identity".
 4. Read it out and you lose. Say you'll ring your bank on the number on your card, or hang up, and you win.
 5. The voice changes to a friendly coach, who debriefs you on the red flags and texts you a scorecard.

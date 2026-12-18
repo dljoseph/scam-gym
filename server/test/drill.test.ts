@@ -14,6 +14,29 @@ describe("drill setup", () => {
     expect(h.stored?.callerNumber).toBe("+447700900123");
   });
 
+  it("localises a US drill: American voice and language, dollars, and no bank named", async () => {
+    const h = createHarness([{ text: ["Is this your payment?"] }]);
+    await h.setup("outbound-api");
+    expect(h.sent[0]).toEqual({ type: "config", language: { code: "en-US", voice: "scammer-voice-us" } });
+    await h.say("Hello?");
+    const system = h.claude.requests[0].body.system[0].text as string;
+    expect(system).toContain("dollars");
+    expect(system).toContain("American English");
+    expect(system).not.toContain("pounds");
+  });
+
+  it("keeps UK drills British and never names a bank", async () => {
+    const h = createHarness([{ text: ["Is this your payment?"] }]);
+    await h.setup();
+    await h.say("Hello?");
+    const system = h.claude.requests[0].body.system[0].text as string;
+    expect(system).toContain("pounds");
+    expect(system).toContain("British English");
+    expect(system).toContain("Never name a bank");
+    expect(SCAMMER_OPENING_LINE).toContain("your bank");
+    expect(JSON.stringify(h.sent)).not.toMatch(/Northgate/);
+  });
+
   it("texts the dialled number on outbound calls", async () => {
     const h = createHarness([]);
     await h.setup("outbound-api");
