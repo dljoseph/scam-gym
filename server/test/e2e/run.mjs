@@ -237,6 +237,18 @@ try {
   const again = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100199" }) });
   check("call-me rate-limits a number", again.status === 429, `status ${again.status}`);
 
+  const smsPost = () =>
+    fetch(`${BASE}/test-sms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+447700900555" }) });
+  const testSms = await smsPost();
+  const testSmsReq = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).at(-1);
+  check(
+    "test-sms texts one fixed message via the ScamGym service",
+    testSms.status === 200 && testSmsReq?.form.To === "+447700900555" && testSmsReq?.form.MessagingServiceSid?.startsWith("MG") && testSmsReq?.form.Body.startsWith("Scam Gym test"),
+  );
+  await smsPost();
+  const thirdSms = await smsPost();
+  check("test-sms allows two a number a day", thirdSms.status === 429, `status ${thirdSms.status}`);
+
   console.log(failures ? `\n${failures} check(s) failed` : "\nAll end-to-end checks passed");
   if (failures) console.log("\nWorker logs:\n" + workerLogs.join(""));
   await shutdown(failures ? 1 : 0);
