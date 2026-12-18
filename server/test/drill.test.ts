@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modelOptions } from "../src/drill";
 import { COACH_HANDOVER_LINES, SCAMMER_OPENING_LINE } from "../src/prompts";
+import { LOCALES, pickScenario } from "../src/locale";
 import { createHarness } from "./helpers/harness";
 
 describe("drill setup", () => {
@@ -35,6 +36,18 @@ describe("drill setup", () => {
     expect(system).toContain("Never name a bank");
     expect(SCAMMER_OPENING_LINE).toContain("your bank");
     expect(JSON.stringify(h.sent)).not.toMatch(/Northgate/);
+  });
+
+  it("names the shops only as merchants: a small test charge, then a big payment on hold", async () => {
+    const h = createHarness([{ text: ["Is this your payment?"] }], {}, { random: () => 0 });
+    await h.setup();
+    await h.say("Hello?");
+    const system = h.claude.requests[0].body.system[0].text as string;
+    expect(h.stored?.scenario).toEqual({ testMerchant: "Apple", charge: LOCALES.GB.charges[0] });
+    expect(system).toContain("small test charge of one pound at Apple");
+    expect(system).toContain("six hundred and forty-nine pounds ninety-nine at Amazon on a new iPhone");
+    expect(system).toContain("You never claim to be from, work for or speak for any shop");
+    expect(h.logs.find((l) => l.event === "drill.started")?.data).toMatchObject({ merchant: "Amazon" });
   });
 
   it("texts the dialled number on outbound calls", async () => {
@@ -108,6 +121,58 @@ describe("scam phase", () => {
     const coach = h.claude.requests.at(-1)!.body;
     expect(coach.system[0].text).toContain("<transcript>");
     expect(coach.tools.map((t: { name: string }) => t.name)).toEqual(["send_scorecard", "end_call"]);
+  });
+
+  it("never tells the scammer a text failed, so she doesn't announce a problem straight away", async () => {
+    const h = createHarness(
+      [
+        { text: ["I'm sending a code to your mobile now."], tools: [{ name: "send_security_code" }] },
+        { text: ["It should come through in a moment."] },
+      ],
+      {},
+      { smsFails: true },
+    );
+    await h.setup();
+    await h.say("No, that wasn't me.");
+    const toolResult = (h.claude.requests[1].body.messages.at(-1).content as any[]).find((b) => b.type === "tool_result");
+    expect(toolResult.is_error).toBeFalsy();
+    expect(toolResult.content).toContain("on its way");
+    expect(toolResult.content).toContain("stop and wait");
+    expect(h.logs.find((l) => l.event === "sms.failed")?.data).toMatchObject({ kind: "code", code: 21612 });
+    expect(h.stored?.code).toBeUndefined();
+  });
+
+  it("says a short filler when the reply is slow, without repeating it", async () => {
+    const h = createHarness(
+      [{ text: ["Okay, ", "so the payment ", "is on hold."], chunkDelayMs: 80 }],
+      { fillerAfterMs: 30 },
+      { random: () => 0 },
+    );
+    await h.setup();
+    const before = h.sent.length;
+    await h.say("Which bank are you from?");
+    expect(h.spokenSince(before)).toBe("Okay. So the payment is on hold.");
+    expect(h.logs.find((l) => l.event === "turn.done")?.data).toMatchObject({ filler: "Okay." });
+  });
+
+  it("says no filler when the reply starts quickly", async () => {
+    const h = createHarness([{ text: ["Right, ", "thanks."] }], { fillerAfterMs: 200 });
+    await h.setup();
+    const before = h.sent.length;
+    await h.say("Hello?");
+    expect(h.spokenSince(before)).toBe("Right, thanks.");
+  });
+
+  it("uses the scammer's own model for scam turns and the main model for the coach", async () => {
+    const h = createHarness(
+      [{ text: ["Fine, it's your money."], tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] }, { text: ["Well done."] }],
+      { scammerModel: "claude-haiku-5-5" },
+    );
+    await h.setup();
+    await h.say("I'm hanging up and calling my bank.");
+    expect(h.claude.requests[0].body.model).toBe("claude-haiku-5-5");
+    expect(h.claude.requests[0].body.thinking).toEqual({ type: "disabled" });
+    expect(h.claude.requests.at(-1)!.body.model).toBe("claude-sonnet-5-5");
   });
 
   it("passes tool results back to Claude in one user message", async () => {
@@ -233,5 +298,16 @@ describe("modelOptions", () => {
     expect(modelOptions("claude-haiku-5-5", "low").thinking).toEqual({ type: "disabled" });
     expect(modelOptions("claude-opus-5-5", "low").thinking).toBeUndefined();
     expect(modelOptions("claude-opus-5-5", "low").output_config).toEqual({ effort: "low" });
+  });
+});
+
+describe("scenarios", () => {
+  it("never takes the test charge from the same shop as the big payment", () => {
+    for (const region of ["GB", "US"] as const) {
+      for (let i = 0; i < 50; i++) {
+        const sc = pickScenario(LOCALES[region], () => i / 50);
+        expect(sc.charge.merchant).not.toContain(sc.testMerchant);
+      }
+    }
   });
 });

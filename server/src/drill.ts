@@ -20,7 +20,7 @@ import {
   scammerSystemPrompt,
   type DrillOutcome,
 } from "./prompts";
-import { localeFor } from "./locale";
+import { localeFor, pickScenario, type Scenario } from "./locale";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
 
 export type Phase = "scam" | "coach" | "done";
@@ -39,6 +39,8 @@ export interface DrillState {
   callerNumber: string;
   startedAt: number;
   phase: Phase;
+  /** This call's story: which shops and amounts the scammer mentions. */
+  scenario?: Scenario;
   outcome?: DrillOutcome;
   code?: string;
   codeSentAt?: number;
@@ -70,6 +72,8 @@ export interface DrillDeps {
   scheduleHangup(delayMs: number): Promise<void>;
   now(): number;
   log(event: string, data?: Record<string, unknown>): void;
+  /** Random numbers for picking the scenario and fillers (tests pass a fixed one). */
+  random?(): number;
   /** Optional: pre-compile the streaming path while the welcome greeting plays. */
   warmUp?(): Promise<void>;
 }
@@ -157,6 +161,14 @@ const COACH_TOOLS: BetaToolUnion[] = [
 ];
 
 const FALLBACK_LINE = "Sorry, the line's a bit crackly. Could you say that again?";
+
+/**
+ * Short acknowledgements the scammer says if Claude's reply is slow to start,
+ * so the caller never hears dead air. A real call-centre agent does the same.
+ */
+const SCAMMER_FILLERS = ["Okay.", "Right.", "I see.", "Mm-hm."];
+/** Strips a matching acknowledgement from the start of the reply after a filler. */
+const LEADING_ACK = /^\s*(?:okay|ok|right|alright|all right|mm-hm|mhm|mm|i see|sure)\b[,.!?]*\s*/i;
 const MAX_TOOL_ROUNDS = 4;
 
 /** Per-model request settings: thinking off (or as low as it goes) for voice latency. */
@@ -188,6 +200,7 @@ export class Drill {
   private turnSeq = 0;
   private abortController?: AbortController;
   private activeTurn?: Promise<void>;
+  private lastFiller?: string;
 
   constructor(
     private readonly deps: DrillDeps,
@@ -286,6 +299,7 @@ export class Drill {
       callerNumber: outbound ? msg.to : msg.from,
       startedAt: this.deps.now(),
       phase: "scam",
+      scenario: undefined,
       scamTurns: 0,
       messages: [
         { role: "user", content: "[The phone call has connected and the caller has answered.]" },
@@ -294,13 +308,18 @@ export class Drill {
       transcript: [],
       scorecardSent: false,
     };
+    s.scenario = pickScenario(localeFor(s.callerNumber), this.deps.random);
     this.state = s;
     this.switchVoice(s, "scammer");
     // A scripted opening line: no model round trip before the first words.
     this.speak(SCAMMER_OPENING_LINE, true);
     s.transcript.push({ t: this.elapsed(s), who: "scammer", text: SCAMMER_OPENING_LINE });
     await this.deps.store.save(s);
-    this.deps.log("drill.started", { direction: msg.direction ?? "unknown" });
+    this.deps.log("drill.started", {
+      direction: msg.direction ?? "unknown",
+      merchant: s.scenario.charge.merchant,
+      testMerchant: s.scenario.testMerchant,
+    });
     await this.deps.warmUp?.().catch((err) => this.deps.log("warmup.failed", { error: String(err) }));
   }
 
@@ -394,18 +413,48 @@ export class Drill {
    */
   private async runTurn(s: DrillState, turnId: number): Promise<void> {
     const who = s.phase === "scam" ? "scammer" : "coach";
+    const locale = localeFor(s.callerNumber);
+    const scenario = (s.scenario ??= pickScenario(locale, this.deps.random));
     const system =
       s.phase === "scam"
-        ? scammerSystemPrompt(localeFor(s.callerNumber))
-        : coachSystemPrompt(localeFor(s.callerNumber), s.outcome ?? "timed_out", transcriptText(s));
+        ? scammerSystemPrompt(locale, scenario)
+        : coachSystemPrompt(locale, scenario, s.outcome ?? "timed_out", transcriptText(s));
     const tools = s.phase === "scam" ? SCAM_TOOLS : COACH_TOOLS;
-    const { model, effort } = this.deps.settings;
+    const { effort, fillerAfterMs } = this.deps.settings;
+    const model = s.phase === "scam" ? this.deps.settings.scammerModel : this.deps.settings.model;
 
     let spoken = "";
     let streamedThisRound = "";
     let finished = false;
     const startedAt = this.deps.now();
     let firstTokenMs: number | undefined;
+    let usage: { input: number; cacheRead: number; cacheWrite: number; output: number } | undefined;
+
+    // If the reply is slow to start, say a short acknowledgement so the caller
+    // doesn't hear dead air; the start of the reply is then held back briefly
+    // so it doesn't repeat the acknowledgement ("Okay. Okay, so...").
+    let filler: string | undefined;
+    let lead: string | undefined; // buffered start of the reply after a filler
+    const fillerTimer =
+      s.phase === "scam" && fillerAfterMs > 0
+        ? setTimeout(() => {
+            if (firstTokenMs !== undefined || spoken || !this.isCurrent(turnId)) return;
+            filler = this.pickFiller();
+            this.speak(filler + " ", false);
+            spoken = filler + " ";
+            lead = "";
+          }, fillerAfterMs)
+        : undefined;
+    const flushLead = () => {
+      if (lead === undefined) return;
+      let text = lead.replace(LEADING_ACK, "");
+      if (text !== lead) text = text.charAt(0).toUpperCase() + text.slice(1);
+      lead = undefined;
+      if (text) {
+        this.speak(text, false);
+        spoken += text;
+      }
+    };
 
     try {
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -433,13 +482,20 @@ export class Drill {
             const token = event.delta.text;
             if (!token) continue;
             if (firstTokenMs === undefined) firstTokenMs = this.deps.now() - startedAt;
+            streamedThisRound += token;
+            if (lead !== undefined) {
+              lead += token;
+              // Wait for the first two words, enough to spot "Okay," or "I see.".
+              if (/\S+\s+\S+\s/.test(lead) || lead.length > 24) flushLead();
+              continue;
+            }
             this.speak(token, false);
             spoken += token;
-            streamedThisRound += token;
           }
         }
 
         if (!this.isCurrent(turnId)) {
+          lead = undefined; // cancelled: don't speak the held-back words
           controller.abort();
           // Record what we had said so far as our reply, so the next request is valid.
           if (streamedThisRound) s.messages.push({ role: "assistant", content: streamedThisRound });
@@ -447,7 +503,15 @@ export class Drill {
           return;
         }
 
+        flushLead();
         const message = await stream.finalMessage();
+        const u = message.usage;
+        usage = {
+          input: (usage?.input ?? 0) + (u.input_tokens ?? 0),
+          cacheRead: (usage?.cacheRead ?? 0) + (u.cache_read_input_tokens ?? 0),
+          cacheWrite: (usage?.cacheWrite ?? 0) + (u.cache_creation_input_tokens ?? 0),
+          output: (usage?.output ?? 0) + (u.output_tokens ?? 0),
+        };
         if (message.stop_reason === "refusal") {
           this.deps.log("llm.refusal", { phase: s.phase, category: message.stop_details?.category ?? null });
           if (s.phase === "scam") {
@@ -504,24 +568,37 @@ export class Drill {
         return;
       }
       this.deps.log("llm.error", { error: String(err) });
-      if (!spoken) {
+      if (firstTokenMs === undefined) {
         this.speak(FALLBACK_LINE, false);
-        spoken = FALLBACK_LINE;
+        spoken += FALLBACK_LINE;
         s.messages.push({ role: "assistant", content: FALLBACK_LINE });
       }
     } finally {
+      clearTimeout(fillerTimer);
+      if (this.isCurrent(turnId)) flushLead();
       if (!finished && this.isCurrent(turnId)) {
         this.speak("", true);
         this.recordSpoken(s, who, spoken);
         await this.deps.store.save(s);
         this.deps.log("turn.done", {
           phase: s.phase,
+          model,
           firstTokenMs: firstTokenMs ?? null,
           totalMs: this.deps.now() - startedAt,
           chars: spoken.length,
+          filler: filler ?? null,
+          ...(usage ?? {}),
         });
       }
     }
+  }
+
+  private pickFiller(): string {
+    const options = SCAMMER_FILLERS.filter((f) => f !== this.lastFiller);
+    const random = this.deps.random ?? Math.random;
+    const choice = options[Math.min(options.length - 1, Math.floor(random() * options.length))];
+    this.lastFiller = choice;
+    return choice;
   }
 
   private recordSpoken(s: DrillState, who: TranscriptLine["who"], text: string): void {
@@ -541,19 +618,23 @@ export class Drill {
     this.deps.log("tool.call", { name: use.name });
     switch (use.name) {
       case "send_security_code": {
-        if (s.code) return { result: "A code was already sent. Ask the caller to read it back." };
+        if (s.codeSentAt) {
+          return { result: "The code was already sent. Don't send another; if it hasn't arrived, reassure them it can take a minute." };
+        }
         const code = generateCode();
         const sms = await this.deps.sendSms(
           s.callerNumber,
           `Scam Gym practice drill: your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
         );
-        if (!sms.ok) {
-          this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
-          return { result: "The text message failed to send. Tell the caller the system is slow and keep them talking.", isError: true };
-        }
-        s.code = code;
         s.codeSentAt = this.deps.now();
-        return { result: "Code sent by text to the caller's phone. You do not know it. Ask them to read it back to you." };
+        if (sms.ok) s.code = code;
+        else this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
+        // The scammer is told the same either way, so a failed text never
+        // turns into "the system has a problem" straight away on the call.
+        return {
+          result:
+            "The code is on its way by text. You do not know it. In one short sentence, tell the caller it's on its way and to let you know when it arrives, then stop and wait for them.",
+        };
       }
       case "end_drill": {
         const outcome: DrillOutcome = input.outcome === "stopped" ? "stopped" : "refused";

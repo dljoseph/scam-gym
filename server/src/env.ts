@@ -14,7 +14,11 @@ export interface Env {
 
   // Settings (wrangler.jsonc "vars")
   TWILIO_PHONE_NUMBER: string;
+  /** Messaging Service whose alphanumeric sender texts non-US numbers. */
+  TWILIO_MESSAGING_SERVICE_SID?: string;
   CLAUDE_MODEL?: string;
+  SCAMMER_MODEL?: string;
+  FILLER_AFTER_MS?: string;
   CLAUDE_EFFORT?: string;
   SCAMMER_VOICE?: string;
   COACH_VOICE?: string;
@@ -38,7 +42,12 @@ export interface Env {
 }
 
 export interface Settings {
+  /** Claude model for the coach. */
   model: string;
+  /** Claude model for the scammer, whose replies must start fastest. */
+  scammerModel: string;
+  /** Say a short filler if the scammer's reply hasn't started after this long (0 = never). */
+  fillerAfterMs: number;
   effort: "low" | "medium" | "high";
   /** Voices for UK drills (and any non-US number). */
   scammerVoice: string;
@@ -59,10 +68,17 @@ function int(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+function nonNegativeInt(value: string | undefined, fallback: number): number {
+  const n = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 export function settings(env: Env): Settings {
   const effort = env.CLAUDE_EFFORT === "medium" || env.CLAUDE_EFFORT === "high" ? env.CLAUDE_EFFORT : "low";
   return {
     model: env.CLAUDE_MODEL || "claude-sonnet-5-5",
+    scammerModel: env.SCAMMER_MODEL || env.CLAUDE_MODEL || "claude-sonnet-5-5",
+    fillerAfterMs: nonNegativeInt(env.FILLER_AFTER_MS, 0),
     effort,
     // ElevenLabs voices in Twilio's "ID-model-stability_similarity" form. The
     // coach defaults are Twilio's default voices for en-GB and en-US, so the

@@ -79,6 +79,8 @@ async function main() {
 
   const settings = {
     model: "claude-sonnet-5-5",
+    scammerModel: "claude-haiku-5-5",
+    fillerAfterMs: 1000,
     effort: "low" as const,
     scammerVoice: "a",
     coachVoice: "b",
