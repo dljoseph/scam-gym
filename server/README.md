@@ -81,7 +81,7 @@ npm run typecheck
 
 | Name | Default | Notes |
 | --- | --- | --- |
-| `TWILIO_PHONE_NUMBER` | placeholder | The drill number, E.164. Sends the code and scorecard texts. |
+| `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Sends the code and scorecard texts. |
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | |
 | `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Daniel" / Twilio's default en-GB voice | ElevenLabs voice IDs. If Twilio rejects the scammer's voice, the call keeps the coach's. |
 | `TTS_LANGUAGE`, `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `en-GB`, `ElevenLabs`, `Deepgram`, `nova-3-general` | |
