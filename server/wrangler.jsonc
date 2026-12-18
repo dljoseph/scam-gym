@@ -18,7 +18,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CallSession", "CallLimiter"] }],
   "vars": {
     // E.164 Twilio number that callers ring and that sends the drill texts.
-    "TWILIO_PHONE_NUMBER": "+15555550100",
+    "TWILIO_PHONE_NUMBER": "+17792047816",
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "CLAUDE_EFFORT": "low",
     // ElevenLabs voice IDs. Coach: Twilio's default en-GB voice.
