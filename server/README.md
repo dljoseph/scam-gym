@@ -83,8 +83,9 @@ npm run typecheck
 | --- | --- | --- |
 | `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Sends the code and scorecard texts. |
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | |
-| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Daniel" / Twilio's default en-GB voice | ElevenLabs voice IDs. If Twilio rejects the scammer's voice, the call keeps the coach's. |
-| `TTS_LANGUAGE`, `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `en-GB`, `ElevenLabs`, `Deepgram`, `nova-3-general` | |
+| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the `v4` model | ElevenLabs voice in Twilio's `ID-model-stability_similarity` form. Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
+| `SCAMMER_VOICE_US` / `COACH_VOICE_US` | ElevenLabs "Rachel" / Twilio's default en-US voice, both on `v4` | Voices for +1 numbers. |
+| `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `ElevenLabs`, `Deepgram`, `nova-3-general` | The language (en-GB or en-US) follows the drilled number: +1 is US, anything else UK. |
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
 | `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `50`, the landing page | Guard rails for `POST /call`. |

@@ -18,8 +18,9 @@ export interface Env {
   CLAUDE_EFFORT?: string;
   SCAMMER_VOICE?: string;
   COACH_VOICE?: string;
+  SCAMMER_VOICE_US?: string;
+  COACH_VOICE_US?: string;
   TTS_PROVIDER?: string;
-  TTS_LANGUAGE?: string;
   TRANSCRIPTION_PROVIDER?: string;
   SPEECH_MODEL?: string;
   TURN_DETECTION?: string;
@@ -39,10 +40,13 @@ export interface Env {
 export interface Settings {
   model: string;
   effort: "low" | "medium" | "high";
+  /** Voices for UK drills (and any non-US number). */
   scammerVoice: string;
   coachVoice: string;
+  /** Voices for US (+1) drills. */
+  scammerVoiceUs: string;
+  coachVoiceUs: string;
   ttsProvider: string;
-  language: string;
   transcriptionProvider: string;
   speechModel: string;
   turnDetection: boolean;
@@ -60,17 +64,24 @@ export function settings(env: Env): Settings {
   return {
     model: env.CLAUDE_MODEL || "claude-sonnet-5-5",
     effort,
-    // ElevenLabs voices. The coach default is Twilio's default en-GB voice, so
-    // the call always has a working voice even if the scammer's voice is
-    // rejected (Twilio then keeps the previous voice).
-    scammerVoice: env.SCAMMER_VOICE || "onwK4e9ZLuTAKqWW03F9",
-    coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S",
+    // ElevenLabs voices in Twilio's "ID-model-stability_similarity" form. The
+    // coach defaults are Twilio's default voices for en-GB and en-US, so the
+    // call always has a working voice even if the scammer's voice is rejected
+    // (Twilio then keeps the previous voice).
+    scammerVoice: env.SCAMMER_VOICE || "ZF6FPAbjXT4488VcRRnw-v4-0.35_0.8",
+    coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S-v4-0.5_0.8",
+    scammerVoiceUs: env.SCAMMER_VOICE_US || "21m00Tcm4TlvDq8ikWAM-v4-0.35_0.8",
+    coachVoiceUs: env.COACH_VOICE_US || "UgBBYS2sOqTuMpoF3BR0-v4-0.5_0.8",
     ttsProvider: env.TTS_PROVIDER || "ElevenLabs",
-    language: env.TTS_LANGUAGE || "en-GB",
     transcriptionProvider: env.TRANSCRIPTION_PROVIDER || "Deepgram",
     speechModel: env.SPEECH_MODEL || "nova-3-general",
     turnDetection: (env.TURN_DETECTION ?? "true") !== "false",
     maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
     maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
   };
+}
+
+export function voiceFor(s: Settings, region: "GB" | "US", role: "scammer" | "coach"): string {
+  if (region === "US") return role === "scammer" ? s.scammerVoiceUs : s.coachVoiceUs;
+  return role === "scammer" ? s.scammerVoice : s.coachVoice;
 }

@@ -152,11 +152,28 @@ async function twilioPost(env: Env, path: string, form: Record<string, string>):
   });
 }
 
-export async function sendSms(env: Env, to: string, body: string): Promise<{ ok: boolean; status: number }> {
+export interface SmsResult {
+  ok: boolean;
+  status: number;
+  /** Twilio's error code and message when the send was rejected, e.g. 21612. */
+  code?: number;
+  message?: string;
+}
+
+export async function sendSms(env: Env, to: string, body: string): Promise<SmsResult> {
   const res = await twilioPost(env, "Messages.json", { To: to, From: env.TWILIO_PHONE_NUMBER, Body: body });
-  // Drain the body so the connection can be reused.
-  await res.arrayBuffer();
-  return { ok: res.ok, status: res.status };
+  if (res.ok) {
+    // Drain the body so the connection can be reused.
+    await res.arrayBuffer();
+    return { ok: true, status: res.status };
+  }
+  const err = (await res.json().catch(() => ({}))) as { code?: unknown; message?: unknown };
+  return {
+    ok: false,
+    status: res.status,
+    code: typeof err.code === "number" ? err.code : undefined,
+    message: typeof err.message === "string" ? err.message.replace(/\+?\d{7,}/g, "[number]").slice(0, 200) : undefined,
+  };
 }
 
 export async function createOutboundCall(
