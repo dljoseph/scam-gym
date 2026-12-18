@@ -83,7 +83,7 @@ describe("TwiML", () => {
       transcriptionProvider: "Deepgram",
       speechModel: "nova-3-general",
       turnDetection: true,
-      hints: "Northgate",
+      hints: "fraud team",
     });
     expect(xml).toContain('url="wss://x/relay?call=CA1&amp;ts=1&amp;sig=a"');
     expect(xml).toContain('welcomeGreeting="Welcome &quot;friend&quot; &amp; co"');

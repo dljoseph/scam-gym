@@ -176,8 +176,8 @@ try {
 
   send({ type: "setup", sessionId: "VX1", callSid: CALL_SID, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: {} });
   await waitFor((m) => m.type === "text" && m.last === true);
-  check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "onwK4e9ZLuTAKqWW03F9");
-  check("speaks the opening line", received[1]?.msg.token?.includes("Northgate Bank"));
+  check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "ZF6FPAbjXT4488VcRRnw-v4-0.35_0.8" && received[0].msg.language?.code === "en-GB");
+  check("speaks the opening line without naming a bank", received[1]?.msg.token?.includes("fraud prevention team at your bank"));
 
   // Caller's first turn: Claude texts the code and asks for it.
   let mark = received.length;
@@ -203,7 +203,7 @@ try {
   send({ type: "prompt", voicePrompt: `Okay. It's ${code.split("").join(" ")}.`, lang: "en-GB", last: true });
   await waitFor((m) => m.type === "text" && m.last === true && received.findIndex((r) => r.msg === m) >= mark);
   const coachMsgs = received.slice(mark).map((r) => r.msg);
-  check("switches to the coach voice", coachMsgs[0]?.type === "config" && coachMsgs[0].language?.voice === "Fahco4VZzobUeiPqni1S");
+  check("switches to the coach voice", coachMsgs[0]?.type === "config" && coachMsgs[0].language?.voice === "Fahco4VZzobUeiPqni1S-v4-0.5_0.8");
   check("coach debriefs", coachMsgs.filter((m) => m.type === "text").map((m) => m.token).join("").includes("red flag"));
   check("Claude never saw the code", claudeRequests.every((r) => !JSON.stringify(r.body).includes(code)));
   check(

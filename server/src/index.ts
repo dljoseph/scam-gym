@@ -5,8 +5,9 @@
 //   POST /call    "Call me" trigger for the web page: Twilio rings the visitor.
 //   GET  /health  Liveness check.
 
-import { settings, type Env } from "./env";
+import { settings, voiceFor, type Env } from "./env";
 import type { CallLimiter } from "./limiter";
+import { localeFor } from "./locale";
 import { WELCOME_GREETING } from "./prompts";
 import {
   conversationRelayTwiml,
@@ -68,6 +69,9 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
   }
 
   const s = settings(env);
+  // The person being drilled: the caller on an inbound call, the called number on an outbound one.
+  const drilled = (params.Direction ?? "").startsWith("outbound") ? params.To ?? "" : params.From ?? "";
+  const locale = localeFor(drilled);
   const issuedAt = Math.floor(Date.now() / 1000);
   const token = await relayToken(env.TWILIO_AUTH_TOKEN, callSid, issuedAt);
   const origin = new URL(request.url);
@@ -78,14 +82,14 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
     conversationRelayTwiml({
       relayUrl,
       welcomeGreeting: WELCOME_GREETING,
-      language: s.language,
+      language: locale.language,
       // The welcome and the coach share a voice; the scammer's is switched in by config.
-      voice: s.coachVoice,
+      voice: voiceFor(s, locale.region, "coach"),
       ttsProvider: s.ttsProvider,
       transcriptionProvider: s.transcriptionProvider,
       speechModel: s.speechModel,
       turnDetection: s.turnDetection,
-      hints: "Northgate,Northgate Bank,fraud team,security code,scam",
+      hints: "fraud team,security code,scam,bank",
     }),
   );
 }

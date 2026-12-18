@@ -12,15 +12,15 @@ import type {
   BetaToolUseBlock,
   MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import type { Settings } from "./env";
+import { type Settings, voiceFor } from "./env";
 import {
-  BANK_NAME,
   COACH_HANDOVER_LINES,
   SCAMMER_OPENING_LINE,
-  SCAMMER_SYSTEM_PROMPT,
   coachSystemPrompt,
+  scammerSystemPrompt,
   type DrillOutcome,
 } from "./prompts";
+import { localeFor } from "./locale";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
 
 export type Phase = "scam" | "coach" | "done";
@@ -261,9 +261,11 @@ export class Drill {
     this.send({ type: "text", token, last });
   }
 
-  private switchVoice(voice: string): void {
+  private switchVoice(s: DrillState, role: "scammer" | "coach"): void {
+    const { region, language } = localeFor(s.callerNumber);
+    const voice = voiceFor(this.deps.settings, region, role);
     // Dynamic Configuration: takes effect from the next text we send.
-    this.send({ type: "config", language: { code: this.deps.settings.language, voice } });
+    this.send({ type: "config", language: { code: language, voice } });
   }
 
   private elapsed(s: DrillState): number {
@@ -293,7 +295,7 @@ export class Drill {
       scorecardSent: false,
     };
     this.state = s;
-    this.switchVoice(this.deps.settings.scammerVoice);
+    this.switchVoice(s, "scammer");
     // A scripted opening line: no model round trip before the first words.
     this.speak(SCAMMER_OPENING_LINE, true);
     s.transcript.push({ t: this.elapsed(s), who: "scammer", text: SCAMMER_OPENING_LINE });
@@ -393,7 +395,9 @@ export class Drill {
   private async runTurn(s: DrillState, turnId: number): Promise<void> {
     const who = s.phase === "scam" ? "scammer" : "coach";
     const system =
-      s.phase === "scam" ? SCAMMER_SYSTEM_PROMPT : coachSystemPrompt(s.outcome ?? "timed_out", transcriptText(s));
+      s.phase === "scam"
+        ? scammerSystemPrompt(localeFor(s.callerNumber))
+        : coachSystemPrompt(localeFor(s.callerNumber), s.outcome ?? "timed_out", transcriptText(s));
     const tools = s.phase === "scam" ? SCAM_TOOLS : COACH_TOOLS;
     const { model, effort } = this.deps.settings;
 
@@ -541,7 +545,7 @@ export class Drill {
         const code = generateCode();
         const sms = await this.deps.sendSms(
           s.callerNumber,
-          `${BANK_NAME} (Scam Gym practice drill): your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
+          `Scam Gym practice drill: your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
         );
         if (!sms.ok) {
           this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
@@ -585,7 +589,7 @@ export class Drill {
       { role: "assistant", content: handover },
       { role: "user", content: "[Continue straight on from your introduction with the first point of the debrief. Keep it short.]" },
     ];
-    this.switchVoice(this.deps.settings.coachVoice);
+    this.switchVoice(s, "coach");
     // The scripted handover plays while Claude writes the first debrief point.
     this.speak(handover + " ", false);
     s.transcript.push({ t: this.elapsed(s), who: "coach", text: handover });
@@ -597,7 +601,7 @@ export class Drill {
     const lines = [`Scam Gym scorecard: ${card.headline}`];
     if (card.redFlags.length) lines.push(`Red flags: ${card.redFlags.join("; ")}`);
     if (card.tip) lines.push(`Tip: ${card.tip}`);
-    lines.push("A real bank will never ask you to read out a code from a text. If in doubt, hang up and call the number on your card.");
+    lines.push(`A real bank will never ask you to read out a code from a text. If in doubt, hang up and call ${localeFor(s.callerNumber).cardNumberPhrase}.`);
     const body = lines.join("\n").slice(0, 640);
     const res = await this.deps.sendSms(s.callerNumber, body);
     if (res.ok) s.scorecardSent = true;
