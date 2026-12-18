@@ -20,7 +20,7 @@ Older people and the families who worry about them, bank customer-education team
 
 ## How it uses Twilio
 
-- **Programmable Voice + Conversation Relay** for real-time speech-to-text, text-to-speech and turn-taking, streamed over a WebSocket to our Node.js server. We rely on Smart Turn Detection, interruption handling and `ignoreBackchannel`.
+- **Programmable Voice + Conversation Relay** for real-time speech-to-text, text-to-speech and turn-taking, streamed over a WebSocket to our call server on Cloudflare Workers (one Durable Object per call). We rely on Smart Turn Detection, interruption handling and `ignoreBackchannel`.
 - **Conversation Relay Dynamic Configuration** to switch voice and persona mid-call, from scammer to coach.
 - **Programmable Messaging (SMS)**, triggered by a Claude tool call, for the one-time code during the call and the scorecard afterwards.
 - **Voice API outbound calls** for the hosted "Call me" trigger.
@@ -36,15 +36,18 @@ The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API.
 
 ## Getting started
 
-Requirements: Node.js 20 or later, a Twilio account upgraded from trial (Conversation Relay is not available on trial accounts), a Twilio phone number, an Anthropic API key, and a public HTTPS URL for your server (for example, ngrok).
+Requirements: Node.js 20 or later, a Cloudflare account (the free plan is enough), a Twilio account upgraded from trial (Conversation Relay is not available on trial accounts), a Twilio phone number, and an Anthropic API key.
 
 ```bash
 git clone https://github.com/dljoseph/scam-gym.git
-cd scam-gym
-cp .env.example .env   # then fill in your values
+cd scam-gym/server
+npm install
+cp .dev.vars.example .dev.vars   # then fill in your keys
+npm test && npm run e2e          # mocks only: no calls, texts or tokens
+npm run dev                      # local server on http://localhost:8787
 ```
 
-Setup and run instructions will be added as the server lands.
+The call server, its tests and deployment steps are described in [server/README.md](server/README.md).
 
 ## Licence
 

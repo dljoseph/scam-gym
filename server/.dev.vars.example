@@ -1,0 +1,4 @@
+# Local secrets for `npx wrangler dev`. Copy to .dev.vars (git-ignored) and fill in.
+ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxx
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=your_twilio_auth_token

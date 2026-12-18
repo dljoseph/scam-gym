@@ -1,0 +1,102 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { Drill, type DrillState } from "../../src/drill";
+import type { Settings } from "../../src/env";
+// @ts-expect-error plain JS helper
+import { mockClaudeFetch } from "./mock-claude.mjs";
+
+export const TEST_SETTINGS: Settings = {
+  model: "claude-sonnet-5-5",
+  effort: "low",
+  scammerVoice: "scammer-voice",
+  coachVoice: "coach-voice",
+  ttsProvider: "ElevenLabs",
+  language: "en-GB",
+  transcriptionProvider: "Deepgram",
+  speechModel: "nova-3-general",
+  turnDetection: true,
+  maxCallSeconds: 600,
+  maxScamTurns: 14,
+};
+
+export interface Reply {
+  text?: string[];
+  tools?: { name: string; input?: Record<string, unknown> }[];
+  stop?: "end_turn" | "tool_use" | "refusal";
+  chunkDelayMs?: number;
+}
+
+export function createHarness(script: Reply[], overrides: Partial<Settings> = {}) {
+  const claude = mockClaudeFetch(script);
+  const sent: Record<string, any>[] = [];
+  const sms: { to: string; body: string }[] = [];
+  const hangups: number[] = [];
+  const logs: { event: string; data?: Record<string, unknown> }[] = [];
+  let stored: DrillState | undefined;
+  let cleared = false;
+
+  const drill = new Drill(
+    {
+      settings: { ...TEST_SETTINGS, ...overrides },
+      llm: new Anthropic({ apiKey: "test-key", fetch: claude.fetch, maxRetries: 0 }),
+      store: {
+        load: async () => (stored ? structuredClone(stored) : undefined),
+        save: async (s) => {
+          stored = structuredClone(s);
+        },
+        clear: async () => {
+          stored = undefined;
+          cleared = true;
+        },
+      },
+      sendSms: async (to, body) => {
+        sms.push({ to, body });
+        return { ok: true, status: 201 };
+      },
+      scheduleHangup: async (ms) => {
+        hangups.push(ms);
+      },
+      now: () => Date.now(),
+      log: (event, data) => logs.push({ event, data }),
+    },
+    { send: (data: string) => sent.push(JSON.parse(data)) },
+  );
+
+  const setup = (direction = "inbound") =>
+    drill.handle(
+      JSON.stringify({
+        type: "setup",
+        sessionId: "VX123",
+        callSid: "CA" + "0".repeat(32),
+        from: "+447700900123",
+        to: "+15555550100",
+        direction,
+      }),
+    );
+  const say = (voicePrompt: string) => drill.handle(JSON.stringify({ type: "prompt", voicePrompt, lang: "en-GB", last: true }));
+
+  /** Everything spoken since the last call, joined, plus the message types. */
+  const spokenSince = (from: number) =>
+    sent
+      .slice(from)
+      .filter((m) => m.type === "text")
+      .map((m) => m.token)
+      .join("");
+
+  return {
+    drill,
+    claude,
+    sent,
+    sms,
+    hangups,
+    logs,
+    setup,
+    say,
+    spokenSince,
+    get stored() {
+      return stored;
+    },
+    get cleared() {
+      return cleared;
+    },
+  };
+}

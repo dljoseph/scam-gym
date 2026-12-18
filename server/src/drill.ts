@@ -1,0 +1,638 @@
+// The drill engine: one instance per phone call. It speaks Conversation
+// Relay's WebSocket protocol on one side and Claude's streaming Messages API
+// on the other, and owns the drill's rules (code detection, phase switch from
+// scammer to coach, scorecard). It has no Cloudflare dependencies, so it runs
+// unchanged inside the Durable Object and in Node tests.
+
+import type Anthropic from "@anthropic-ai/sdk";
+import type {
+  BetaContentBlockParam,
+  BetaMessageParam,
+  BetaToolUnion,
+  BetaToolUseBlock,
+  MessageCreateParamsStreaming,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { Settings } from "./env";
+import {
+  BANK_NAME,
+  COACH_HANDOVER_LINES,
+  SCAMMER_OPENING_LINE,
+  SCAMMER_SYSTEM_PROMPT,
+  coachSystemPrompt,
+  type DrillOutcome,
+} from "./prompts";
+import { generateCode, readOutCode, redact, spokenDigits } from "./text";
+
+export type Phase = "scam" | "coach" | "done";
+
+export interface TranscriptLine {
+  /** Seconds since the drill started. */
+  t: number;
+  who: "caller" | "scammer" | "coach";
+  text: string;
+}
+
+export interface DrillState {
+  callSid: string;
+  sessionId: string;
+  /** The caller's own number: the only number we ever text. */
+  callerNumber: string;
+  startedAt: number;
+  phase: Phase;
+  outcome?: DrillOutcome;
+  code?: string;
+  codeSentAt?: number;
+  scamTurns: number;
+  /** Claude conversation for the current phase (append-only). */
+  messages: BetaMessageParam[];
+  transcript: TranscriptLine[];
+  /** What the caller heard of our last reply before they interrupted it. */
+  pendingInterruptNote?: string;
+  scorecardSent: boolean;
+}
+
+export interface DrillStore {
+  load(): Promise<DrillState | undefined>;
+  save(state: DrillState): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface RelaySocket {
+  send(data: string): void;
+}
+
+export interface DrillDeps {
+  settings: Settings;
+  llm: Anthropic;
+  store: DrillStore;
+  sendSms(to: string, body: string): Promise<{ ok: boolean; status: number }>;
+  /** Ask the platform to end the call after a delay (lets the last words play). */
+  scheduleHangup(delayMs: number): Promise<void>;
+  now(): number;
+  log(event: string, data?: Record<string, unknown>): void;
+  /** Optional: pre-compile the streaming path while the welcome greeting plays. */
+  warmUp?(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Conversation Relay messages (https://www.twilio.com/docs/voice/conversationrelay/websocket-messages)
+
+interface SetupMessage {
+  type: "setup";
+  sessionId: string;
+  callSid: string;
+  from: string;
+  to: string;
+  direction?: string;
+  customParameters?: Record<string, string>;
+}
+interface PromptMessage {
+  type: "prompt";
+  voicePrompt: string;
+  lang?: string;
+  last?: boolean;
+}
+interface InterruptMessage {
+  type: "interrupt";
+  utteranceUntilInterrupt: string;
+  durationUntilInterruptMs?: number;
+}
+interface OtherMessage {
+  type: "dtmf" | "error" | "info";
+  [key: string]: unknown;
+}
+type RelayMessage = SetupMessage | PromptMessage | InterruptMessage | OtherMessage;
+
+// ---------------------------------------------------------------------------
+// Tools
+
+const SCAM_TOOLS: BetaToolUnion[] = [
+  {
+    name: "send_security_code",
+    description:
+      "Texts a one-time security code to the caller's phone, as part of the drill. You never see the code. Use it once, early in the call, then ask the caller to read the code back to you.",
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "end_drill",
+    description:
+      "Ends the scam drill and hands the call to the coach. Use it when the caller clearly refuses and has seen through the scam (outcome refused), or when the drill must stop for safety or because they asked (outcome stopped).",
+    input_schema: {
+      type: "object",
+      properties: {
+        outcome: { type: "string", enum: ["refused", "stopped"] },
+        reason: { type: "string", description: "One short sentence on why the drill is ending." },
+      },
+      required: ["outcome", "reason"],
+      additionalProperties: false,
+    },
+  },
+];
+
+const COACH_TOOLS: BetaToolUnion[] = [
+  {
+    name: "send_scorecard",
+    description:
+      "Texts the caller a short scorecard for their drill. Use it once, near the end of the debrief.",
+    input_schema: {
+      type: "object",
+      properties: {
+        headline: { type: "string", description: "One line on how they did, e.g. 'You spotted the scam and refused the code.'" },
+        red_flags: {
+          type: "array",
+          items: { type: "string" },
+          description: "Two or three short red flags from their call.",
+        },
+        tip: { type: "string", description: "One short tip to remember." },
+      },
+      required: ["headline", "red_flags", "tip"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "end_call",
+    description: "Hangs up the call. Use it only after you have said goodbye.",
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+];
+
+const FALLBACK_LINE = "Sorry, the line's a bit crackly. Could you say that again?";
+const MAX_TOOL_ROUNDS = 4;
+
+/** Per-model request settings: thinking off (or as low as it goes) for voice latency. */
+export function modelOptions(model: string, effort: Settings["effort"]): Partial<MessageCreateParamsStreaming> {
+  if (model.startsWith("claude-sonnet-5-5")) {
+    return {
+      thinking: { type: "between_tools" } as MessageCreateParamsStreaming["thinking"],
+      output_config: { effort },
+      // Retries some declines on another model instead of failing the turn.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    };
+  }
+  if (model.startsWith("claude-opus-5-5")) {
+    return {
+      output_config: { effort },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    };
+  }
+  if (model.startsWith("claude-haiku-5-5")) {
+    return { thinking: { type: "disabled" }, output_config: { effort } };
+  }
+  return {};
+}
+
+export class Drill {
+  private state?: DrillState;
+  private turnSeq = 0;
+  private abortController?: AbortController;
+  private activeTurn?: Promise<void>;
+
+  constructor(
+    private readonly deps: DrillDeps,
+    /** Replaced by the Durable Object when it wakes from hibernation. */
+    public socket: RelaySocket,
+  ) {}
+
+  /** Handle one raw WebSocket message from Conversation Relay. */
+  async handle(raw: string): Promise<void> {
+    let msg: RelayMessage;
+    try {
+      msg = JSON.parse(raw) as RelayMessage;
+    } catch {
+      this.deps.log("relay.bad_json");
+      return;
+    }
+    switch (msg.type) {
+      case "setup":
+        return this.onSetup(msg as SetupMessage);
+      case "prompt":
+        return this.onPrompt(msg as PromptMessage);
+      case "interrupt":
+        return this.onInterrupt(msg as InterruptMessage);
+      case "error":
+        this.deps.log("relay.error", { description: String((msg as OtherMessage).description ?? "") });
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** The WebSocket closed: the caller hung up or the call ended. */
+  async onClose(): Promise<void> {
+    this.cancelTurn();
+    const s = await this.loadState();
+    if (!s) return;
+    if (s.phase === "scam") {
+      s.outcome = s.outcome ?? "hung_up";
+    }
+    if (!s.scorecardSent && s.outcome) {
+      await this.sendScorecard(s, fallbackScorecard(s.outcome));
+    }
+    this.deps.log("drill.closed", {
+      outcome: s.outcome,
+      phase: s.phase,
+      seconds: Math.round((this.deps.now() - s.startedAt) / 1000),
+      scamTurns: s.scamTurns,
+    });
+    s.phase = "done";
+    // Nothing about the call outlives it.
+    await this.deps.store.clear();
+    this.state = undefined;
+  }
+
+  // -------------------------------------------------------------------------
+
+  private async loadState(): Promise<DrillState | undefined> {
+    if (!this.state) this.state = await this.deps.store.load();
+    return this.state;
+  }
+
+  private send(message: Record<string, unknown>): void {
+    try {
+      this.socket.send(JSON.stringify(message));
+    } catch (err) {
+      this.deps.log("relay.send_failed", { error: String(err) });
+    }
+  }
+
+  private speak(token: string, last: boolean): void {
+    this.send({ type: "text", token, last });
+  }
+
+  private switchVoice(voice: string): void {
+    // Dynamic Configuration: takes effect from the next text we send.
+    this.send({ type: "config", language: { code: this.deps.settings.language, voice } });
+  }
+
+  private elapsed(s: DrillState): number {
+    return Math.round((this.deps.now() - s.startedAt) / 100) / 10;
+  }
+
+  private async onSetup(msg: SetupMessage): Promise<void> {
+    const existing = await this.loadState();
+    if (existing && existing.sessionId === msg.sessionId) {
+      // Conversation Relay reconnected to the same session: carry on.
+      this.deps.log("drill.reconnected", { phase: existing.phase });
+      return;
+    }
+    const outbound = (msg.direction ?? "").startsWith("outbound");
+    const s: DrillState = {
+      callSid: msg.callSid,
+      sessionId: msg.sessionId,
+      callerNumber: outbound ? msg.to : msg.from,
+      startedAt: this.deps.now(),
+      phase: "scam",
+      scamTurns: 0,
+      messages: [
+        { role: "user", content: "[The phone call has connected and the caller has answered.]" },
+        { role: "assistant", content: SCAMMER_OPENING_LINE },
+      ],
+      transcript: [],
+      scorecardSent: false,
+    };
+    this.state = s;
+    this.switchVoice(this.deps.settings.scammerVoice);
+    // A scripted opening line: no model round trip before the first words.
+    this.speak(SCAMMER_OPENING_LINE, true);
+    s.transcript.push({ t: this.elapsed(s), who: "scammer", text: SCAMMER_OPENING_LINE });
+    await this.deps.store.save(s);
+    this.deps.log("drill.started", { direction: msg.direction ?? "unknown" });
+    await this.deps.warmUp?.().catch((err) => this.deps.log("warmup.failed", { error: String(err) }));
+  }
+
+  private async onPrompt(msg: PromptMessage): Promise<void> {
+    if (msg.last === false) return; // partial prompt; wait for the full turn
+    const s = await this.loadState();
+    if (!s || s.phase === "done") return;
+    const text = (msg.voicePrompt ?? "").trim();
+    if (!text) return;
+
+    // A new caller turn supersedes whatever we were still generating.
+    this.cancelTurn();
+    if (this.activeTurn) await this.activeTurn.catch(() => undefined);
+
+    s.transcript.push({ t: this.elapsed(s), who: "caller", text });
+    this.deps.log("caller.prompt", { phase: s.phase, text: redact(text) });
+
+    if (s.phase === "scam") {
+      s.scamTurns++;
+      if (s.code && readOutCode(spokenDigits(text), s.code)) {
+        this.deps.log("drill.code_read_out", { afterSeconds: Math.round((this.deps.now() - (s.codeSentAt ?? s.startedAt)) / 1000) });
+        return this.startTurn((id) => this.endScam(s, "gave_code", id));
+      }
+      if (s.scamTurns > this.deps.settings.maxScamTurns) {
+        return this.startTurn((id) => this.endScam(s, "timed_out", id));
+      }
+    }
+
+    this.appendUser(s, this.withInterruptNote(s, text));
+    return this.startTurn((id) => this.runTurn(s, id));
+  }
+
+  private async onInterrupt(msg: InterruptMessage): Promise<void> {
+    const s = await this.loadState();
+    if (!s) return;
+    this.cancelTurn();
+    const heard = (msg.utteranceUntilInterrupt ?? "").trim();
+    // Keep the history append-only: note what was actually heard and send it
+    // with the caller's next turn, rather than editing earlier messages.
+    s.pendingInterruptNote = heard;
+    const last = [...s.transcript].reverse().find((l) => l.who !== "caller");
+    if (last && heard && last.text.includes(heard)) {
+      last.text = last.text.slice(0, last.text.indexOf(heard) + heard.length) + " [interrupted]";
+    }
+    this.deps.log("caller.interrupt", { heardChars: heard.length });
+    await this.deps.store.save(s);
+  }
+
+  private withInterruptNote(s: DrillState, text: string): string {
+    const heard = s.pendingInterruptNote;
+    s.pendingInterruptNote = undefined;
+    if (heard === undefined) return text;
+    const note = heard
+      ? `[The caller interrupted you. They only heard you say: "${heard}"]`
+      : "[The caller interrupted you before hearing your last reply.]";
+    return `${note}\n${text}`;
+  }
+
+  private appendUser(s: DrillState, content: string | BetaContentBlockParam[]): void {
+    const last = s.messages[s.messages.length - 1];
+    if (last && last.role === "user") {
+      // Merge rather than send two user turns in a row.
+      const asBlocks = (c: BetaMessageParam["content"]): BetaContentBlockParam[] =>
+        typeof c === "string" ? [{ type: "text", text: c }] : ((c ?? []) as BetaContentBlockParam[]);
+      last.content = [...asBlocks(last.content), ...asBlocks(content)];
+      return;
+    }
+    s.messages.push({ role: "user", content });
+  }
+
+  private cancelTurn(): void {
+    this.turnSeq++;
+    this.abortController?.abort();
+    this.abortController = undefined;
+  }
+
+  private startTurn(fn: (turnId: number) => Promise<void>): Promise<void> {
+    const id = this.turnSeq;
+    const turn = fn(id).catch((err) => this.deps.log("turn.failed", { error: String(err) }));
+    this.activeTurn = turn;
+    return turn;
+  }
+
+  private isCurrent(turnId: number): boolean {
+    return turnId === this.turnSeq;
+  }
+
+  /**
+   * One assistant reply: stream Claude's text straight to Conversation Relay,
+   * run any tools, loop until Claude ends its turn.
+   */
+  private async runTurn(s: DrillState, turnId: number): Promise<void> {
+    const who = s.phase === "scam" ? "scammer" : "coach";
+    const system =
+      s.phase === "scam" ? SCAMMER_SYSTEM_PROMPT : coachSystemPrompt(s.outcome ?? "timed_out", transcriptText(s));
+    const tools = s.phase === "scam" ? SCAM_TOOLS : COACH_TOOLS;
+    const { model, effort } = this.deps.settings;
+
+    let spoken = "";
+    let streamedThisRound = "";
+    let finished = false;
+    const startedAt = this.deps.now();
+    let firstTokenMs: number | undefined;
+
+    try {
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        const controller = new AbortController();
+        this.abortController = controller;
+        streamedThisRound = "";
+
+        const stream = this.deps.llm.beta.messages.stream(
+          {
+            model,
+            max_tokens: 1024,
+            system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+            tools,
+            messages: s.messages,
+            // Cache the growing conversation too, so each turn re-reads it cheaply.
+            cache_control: { type: "ephemeral" },
+            ...modelOptions(model, effort),
+          },
+          { signal: controller.signal },
+        );
+
+        for await (const event of stream) {
+          if (!this.isCurrent(turnId)) break;
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            const token = event.delta.text;
+            if (!token) continue;
+            if (firstTokenMs === undefined) firstTokenMs = this.deps.now() - startedAt;
+            this.speak(token, false);
+            spoken += token;
+            streamedThisRound += token;
+          }
+        }
+
+        if (!this.isCurrent(turnId)) {
+          controller.abort();
+          // Record what we had said so far as our reply, so the next request is valid.
+          if (streamedThisRound) s.messages.push({ role: "assistant", content: streamedThisRound });
+          this.recordSpoken(s, who, spoken);
+          return;
+        }
+
+        const message = await stream.finalMessage();
+        if (message.stop_reason === "refusal") {
+          this.deps.log("llm.refusal", { phase: s.phase, category: message.stop_details?.category ?? null });
+          if (s.phase === "scam") {
+            if (spoken) this.speak("", true);
+            finished = true;
+            return this.endScam(s, "stopped", turnId);
+          }
+          const line = "Sorry, I can't help with that one. Is there anything else about the drill you'd like to go over?";
+          this.speak(line, false);
+          spoken += line;
+          s.messages.push({ role: "assistant", content: line });
+          break;
+        }
+
+        s.messages.push({ role: "assistant", content: message.content as BetaContentBlockParam[] });
+        const toolUses = message.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");
+        if (message.stop_reason !== "tool_use" || toolUses.length === 0) break;
+
+        const results: BetaContentBlockParam[] = [];
+        let next: "continue" | "end_scam" | "hang_up" = "continue";
+        let endOutcome: DrillOutcome = "refused";
+        for (const use of toolUses) {
+          const outcome = await this.runTool(s, use);
+          results.push({ type: "tool_result", tool_use_id: use.id, content: outcome.result, is_error: outcome.isError });
+          if (outcome.endScam) {
+            next = "end_scam";
+            endOutcome = outcome.endScam;
+          }
+          if (outcome.hangUp) next = "hang_up";
+        }
+        this.appendUser(s, results);
+
+        if (next === "end_scam") {
+          this.recordSpoken(s, who, spoken);
+          if (spoken) this.speak("", true);
+          finished = true;
+          return this.endScam(s, endOutcome, turnId);
+        }
+        if (next === "hang_up") {
+          this.recordSpoken(s, who, spoken);
+          this.speak("", true);
+          finished = true;
+          s.phase = "done";
+          await this.deps.store.save(s);
+          await this.deps.scheduleHangup(speechDurationMs(spoken));
+          return;
+        }
+      }
+    } catch (err) {
+      if (!this.isCurrent(turnId)) {
+        // Cancelled mid-stream by an interrupt or a new caller turn.
+        if (streamedThisRound) s.messages.push({ role: "assistant", content: streamedThisRound });
+        this.recordSpoken(s, who, spoken);
+        return;
+      }
+      this.deps.log("llm.error", { error: String(err) });
+      if (!spoken) {
+        this.speak(FALLBACK_LINE, false);
+        spoken = FALLBACK_LINE;
+        s.messages.push({ role: "assistant", content: FALLBACK_LINE });
+      }
+    } finally {
+      if (!finished && this.isCurrent(turnId)) {
+        this.speak("", true);
+        this.recordSpoken(s, who, spoken);
+        await this.deps.store.save(s);
+        this.deps.log("turn.done", {
+          phase: s.phase,
+          firstTokenMs: firstTokenMs ?? null,
+          totalMs: this.deps.now() - startedAt,
+          chars: spoken.length,
+        });
+      }
+    }
+  }
+
+  private recordSpoken(s: DrillState, who: TranscriptLine["who"], text: string): void {
+    let line = text.trim();
+    if (!line) return;
+    // An interrupt that landed while we were still generating: keep only what was heard.
+    const heard = s.pendingInterruptNote;
+    if (heard && line.includes(heard)) line = line.slice(0, line.indexOf(heard) + heard.length) + " [interrupted]";
+    s.transcript.push({ t: this.elapsed(s), who, text: line });
+  }
+
+  private async runTool(
+    s: DrillState,
+    use: BetaToolUseBlock,
+  ): Promise<{ result: string; isError?: boolean; endScam?: DrillOutcome; hangUp?: boolean }> {
+    const input = (use.input ?? {}) as Record<string, unknown>;
+    this.deps.log("tool.call", { name: use.name });
+    switch (use.name) {
+      case "send_security_code": {
+        if (s.code) return { result: "A code was already sent. Ask the caller to read it back." };
+        const code = generateCode();
+        const sms = await this.deps.sendSms(
+          s.callerNumber,
+          `${BANK_NAME} (Scam Gym practice drill): your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
+        );
+        if (!sms.ok) {
+          this.deps.log("sms.failed", { status: sms.status });
+          return { result: "The text message failed to send. Tell the caller the system is slow and keep them talking.", isError: true };
+        }
+        s.code = code;
+        s.codeSentAt = this.deps.now();
+        return { result: "Code sent by text to the caller's phone. You do not know it. Ask them to read it back to you." };
+      }
+      case "end_drill": {
+        const outcome: DrillOutcome = input.outcome === "stopped" ? "stopped" : "refused";
+        return { result: "Drill ended.", endScam: outcome };
+      }
+      case "send_scorecard": {
+        if (s.scorecardSent) return { result: "The scorecard was already sent." };
+        const flags = Array.isArray(input.red_flags) ? input.red_flags.map(String).slice(0, 3) : [];
+        const ok = await this.sendScorecard(s, {
+          headline: String(input.headline ?? ""),
+          redFlags: flags,
+          tip: String(input.tip ?? ""),
+        });
+        return ok ? { result: "Scorecard sent." } : { result: "The text failed to send.", isError: true };
+      }
+      case "end_call":
+        return { result: "Hanging up.", hangUp: true };
+      default:
+        return { result: `Unknown tool ${use.name}`, isError: true };
+    }
+  }
+
+  /** Hand the call from the scammer to the coach. */
+  private async endScam(s: DrillState, outcome: DrillOutcome, turnId: number): Promise<void> {
+    if (!this.isCurrent(turnId)) return;
+    s.outcome = outcome;
+    s.phase = "coach";
+    this.deps.log("drill.ended", { outcome, scamTurns: s.scamTurns, seconds: this.elapsed(s) });
+
+    const handover = COACH_HANDOVER_LINES[outcome];
+    s.messages = [
+      { role: "user", content: "[The drill has just ended and you have taken over the call. Start the debrief.]" },
+      { role: "assistant", content: handover },
+      { role: "user", content: "[Continue straight on from your introduction with the first point of the debrief. Keep it short.]" },
+    ];
+    this.switchVoice(this.deps.settings.coachVoice);
+    // The scripted handover plays while Claude writes the first debrief point.
+    this.speak(handover + " ", false);
+    s.transcript.push({ t: this.elapsed(s), who: "coach", text: handover });
+    await this.deps.store.save(s);
+    await this.runTurn(s, turnId);
+  }
+
+  private async sendScorecard(s: DrillState, card: Scorecard): Promise<boolean> {
+    const lines = [`Scam Gym scorecard: ${card.headline}`];
+    if (card.redFlags.length) lines.push(`Red flags: ${card.redFlags.join("; ")}`);
+    if (card.tip) lines.push(`Tip: ${card.tip}`);
+    lines.push("A real bank will never ask you to read out a code from a text. If in doubt, hang up and call the number on your card.");
+    const body = lines.join("\n").slice(0, 640);
+    const res = await this.deps.sendSms(s.callerNumber, body);
+    if (res.ok) s.scorecardSent = true;
+    else this.deps.log("sms.failed", { status: res.status });
+    await this.deps.store.save(s);
+    return res.ok;
+  }
+}
+
+interface Scorecard {
+  headline: string;
+  redFlags: string[];
+  tip: string;
+}
+
+function fallbackScorecard(outcome: DrillOutcome): Scorecard {
+  const headline: Record<DrillOutcome, string> = {
+    gave_code: "the scammer got your code this time. Practice makes perfect.",
+    refused: "you spotted the scam and kept your code safe. Well done!",
+    stopped: "drill stopped early. Come back and try again any time.",
+    timed_out: "you kept the scammer talking without giving the code away.",
+    hung_up: "you hung up on the scammer. That's exactly the right move!",
+  };
+  return {
+    headline: headline[outcome],
+    redFlags: ["an unexpected call about a payment", "pressure to act right now", "a request to read out a code"],
+    tip: "Banks never need your one-time codes.",
+  };
+}
+
+export function transcriptText(s: DrillState): string {
+  return s.transcript.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`).join("\n");
+}
+
+/** Rough time for TTS to say the text, so we don't hang up mid-goodbye. */
+export function speechDurationMs(text: string): number {
+  return 1500 + Math.round((text.length / 14) * 1000);
+}

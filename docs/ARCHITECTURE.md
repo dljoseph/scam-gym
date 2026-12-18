@@ -15,14 +15,16 @@ A drill is a single phone call with two characters on it: a scam caller, then a 
    - `send_security_code` sends a harmless one-time code to the caller by SMS (Twilio Programmable Messaging).
    - `end_drill(outcome)` records whether the caller read the code back (lose) or refused or hung up (win).
    - `send_scorecard` texts the caller a short summary after the debrief.
-5. **Switch to coach.** On `end_drill`, the server uses Conversation Relay's Dynamic Configuration to change voice mid-call and swaps Claude's system prompt to the coach, who walks through the red flags using the transcript timestamps.
+5. **Switch to coach.** When the drill ends, the server uses Conversation Relay's Dynamic Configuration to change voice mid-call and swaps Claude's system prompt to the coach, who walks through the red flags using the transcript timestamps.
+
+As built (December 2026), two details differ from the plan above: the server itself, not Claude, detects a read-out code (Claude never sees it), and the scorecard is texted by the coach's `send_scorecard` tool, or automatically if the caller hangs up first. The coach can also `end_call`.
 
 ## Components
 
 | Component | Where it runs | Notes |
 | --- | --- | --- |
 | "Call me" page | Static site on Hostinger | Plain HTML, posts the caller's number to `POST /call`. |
-| Scam Gym server | Node.js host that accepts inbound WebSockets | Twilio needs a public `wss://` endpoint. Hostinger shared hosting doesn't allow inbound WebSockets, so this runs elsewhere. |
+| Scam Gym server | Cloudflare Workers + Durable Objects (free plan) | Twilio needs a public `wss://` endpoint, which Hostinger shared hosting can't offer. One Durable Object per call holds the WebSocket (Hibernation API) and the drill state. See [server/README.md](../server/README.md). |
 | Twilio | Twilio cloud | Programmable Voice, Conversation Relay, Programmable Messaging. |
 | Claude | Anthropic API | Streaming responses with tool use. Model set by `CLAUDE_MODEL`. |
 
