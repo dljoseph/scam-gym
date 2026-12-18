@@ -1,0 +1,177 @@
+// Twilio helpers: webhook signature checks, TwiML, and the two REST calls we
+// make (send an SMS, place an outbound call). Plain fetch keeps the Worker
+// small; the Twilio Node SDK doesn't run on Workers.
+
+import type { Env } from "./env";
+
+const encoder = new TextEncoder();
+
+async function hmac(algorithm: "SHA-1" | "SHA-256", key: string, data: string): Promise<Uint8Array> {
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(key),
+    { name: "HMAC", hash: algorithm },
+    false,
+    ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, encoder.encode(data)));
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  return toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * Twilio's webhook signature: base64(HMAC-SHA1(authToken, url + sorted(key + value))).
+ * https://www.twilio.com/docs/usage/security#validating-requests
+ */
+export async function twilioSignature(authToken: string, url: string, params: Record<string, string>): Promise<string> {
+  const data = Object.keys(params)
+    .sort()
+    .reduce((acc, key) => acc + key + params[key], url);
+  return toBase64(await hmac("SHA-1", authToken, data));
+}
+
+export async function isValidTwilioRequest(
+  authToken: string,
+  url: string,
+  params: Record<string, string>,
+  signature: string | null,
+): Promise<boolean> {
+  if (!signature) return false;
+  const expected = await twilioSignature(authToken, url, params);
+  return timingSafeEqual(expected, signature);
+}
+
+// ---------------------------------------------------------------------------
+// Relay tokens. The TwiML we return points Conversation Relay at
+// wss://…/relay?call=<CallSid>&ts=<issued>&sig=<token>. The token binds the
+// WebSocket to one call, so nobody can open a relay socket (and spend Claude
+// tokens) without first getting a signed TwiML response from us.
+
+const RELAY_TOKEN_TTL_SECONDS = 30 * 60;
+
+export async function relayToken(secret: string, callSid: string, issuedAt: number): Promise<string> {
+  return toBase64Url(await hmac("SHA-256", secret, `relay:${callSid}:${issuedAt}`));
+}
+
+export async function isValidRelayToken(
+  secret: string,
+  callSid: string,
+  issuedAt: number,
+  token: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  if (!/^CA[0-9a-f]{32}$/i.test(callSid)) return false;
+  if (!Number.isFinite(issuedAt) || nowSeconds - issuedAt > RELAY_TOKEN_TTL_SECONDS || issuedAt - nowSeconds > 60) {
+    return false;
+  }
+  return timingSafeEqual(await relayToken(secret, callSid, issuedAt), token);
+}
+
+// ---------------------------------------------------------------------------
+// TwiML
+
+export function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export interface RelayTwimlOptions {
+  relayUrl: string;
+  welcomeGreeting: string;
+  language: string;
+  voice: string;
+  ttsProvider: string;
+  transcriptionProvider: string;
+  speechModel: string;
+  turnDetection: boolean;
+  hints: string;
+}
+
+export function conversationRelayTwiml(o: RelayTwimlOptions): string {
+  const attrs: Record<string, string> = {
+    url: o.relayUrl,
+    welcomeGreeting: o.welcomeGreeting,
+    // The safety intro must be heard in full before the drill starts.
+    welcomeGreetingInterruptible: "none",
+    language: o.language,
+    ttsProvider: o.ttsProvider,
+    voice: o.voice,
+    transcriptionProvider: o.transcriptionProvider,
+    speechModel: o.speechModel,
+    interruptible: "speech",
+    // "Mm-hm" and "right" shouldn't stop the scammer mid-sentence.
+    ignoreBackchannel: "true",
+    hints: o.hints,
+  };
+  if (o.turnDetection) attrs.turnDetection = "true";
+  const attrText = Object.entries(attrs)
+    .map(([k, v]) => `${k}="${escapeXml(v)}"`)
+    .join(" ");
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay ${attrText} /></Connect></Response>`;
+}
+
+export function sayAndHangupTwiml(message: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="en-GB">${escapeXml(message)}</Say><Hangup/></Response>`;
+}
+
+// ---------------------------------------------------------------------------
+// REST
+
+function apiBase(env: Env): string {
+  return (env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/$/, "");
+}
+
+async function twilioPost(env: Env, path: string, form: Record<string, string>): Promise<Response> {
+  const url = `${apiBase(env)}/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/${path}`;
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`),
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams(form).toString(),
+  });
+}
+
+export async function sendSms(env: Env, to: string, body: string): Promise<{ ok: boolean; status: number }> {
+  const res = await twilioPost(env, "Messages.json", { To: to, From: env.TWILIO_PHONE_NUMBER, Body: body });
+  // Drain the body so the connection can be reused.
+  await res.arrayBuffer();
+  return { ok: res.ok, status: res.status };
+}
+
+export async function createOutboundCall(
+  env: Env,
+  to: string,
+  twimlUrl: string,
+  timeLimitSeconds: number,
+): Promise<{ ok: boolean; status: number; sid?: string }> {
+  const res = await twilioPost(env, "Calls.json", {
+    To: to,
+    From: env.TWILIO_PHONE_NUMBER,
+    Url: twimlUrl,
+    Method: "POST",
+    TimeLimit: String(timeLimitSeconds),
+  });
+  const data = (await res.json().catch(() => ({}))) as { sid?: string };
+  return { ok: res.ok, status: res.status, sid: data.sid };
+}

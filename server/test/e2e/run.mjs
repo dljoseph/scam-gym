@@ -1,0 +1,244 @@
+// End-to-end check in the real Workers runtime (workerd via `wrangler dev`):
+// a fake Twilio drives one whole drill over the Conversation Relay WebSocket,
+// with local mock servers standing in for the Claude API and Twilio's REST API.
+//
+//   npm run e2e
+//
+// No real calls, texts or Claude tokens are used.
+
+import { spawn } from "node:child_process";
+import http from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
+import twilio from "twilio";
+import WebSocket from "ws";
+import { sseEvents } from "../helpers/mock-claude.mjs";
+
+const AUTH_TOKEN = "e2e_test_auth_token";
+const WORKER_PORT = 8799;
+const BASE = `http://127.0.0.1:${WORKER_PORT}`;
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const CALL_SID = "CA" + randomBytes(16).toString("hex");
+const PERSIST_DIR = mkdtempSync(join(tmpdir(), "scam-gym-e2e-"));
+const CALLER = "+447700900123";
+
+let failures = 0;
+function check(name, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  if (!ok) failures++;
+}
+
+// --- Mock Claude ------------------------------------------------------------
+const claudeScript = [
+  { text: ["Thank you. ", "We've stopped a payment of one thousand, two hundred and forty-nine pounds. ", "I'm texting you a security code now."], tools: [{ name: "send_security_code" }] },
+  { text: ["Could you read that code back to me, ", "so the system can confirm it's you?"] },
+  { text: ["The big red flag was being asked to read out a code."] },
+];
+const claudeRequests = [];
+const claude = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", async () => {
+    claudeRequests.push({ path: req.url, headers: req.headers, body: JSON.parse(body || "{}") });
+    const reply = claudeScript.shift() ?? { text: ["Sorry?"] };
+    res.writeHead(200, { "content-type": "text/event-stream", "request-id": "req_e2e" });
+    for (const e of sseEvents(reply)) {
+      res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+      if (e.type === "content_block_delta") await sleep(20);
+    }
+    res.end();
+  });
+});
+
+// --- Mock Twilio REST --------------------------------------------------------
+const twilioRequests = [];
+const twilioApi = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    twilioRequests.push({ path: req.url, auth: req.headers.authorization, form: Object.fromEntries(new URLSearchParams(body)) });
+    res.writeHead(201, { "content-type": "application/json" });
+    res.end(JSON.stringify({ sid: req.url.includes("Calls") ? "CA" + "9".repeat(32) : "SM" + "9".repeat(32) }));
+  });
+});
+
+async function listen(server) {
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return server.address().port;
+}
+
+// --- Run ---------------------------------------------------------------------
+const claudePort = await listen(claude);
+const twilioPort = await listen(twilioApi);
+
+const vars = {
+  ANTHROPIC_API_KEY: "sk-ant-e2e",
+  TWILIO_ACCOUNT_SID: "AC" + "0".repeat(32),
+  TWILIO_AUTH_TOKEN: AUTH_TOKEN,
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${claudePort}`,
+  TWILIO_API_BASE: `http://127.0.0.1:${twilioPort}`,
+  ALLOWED_ORIGINS: "https://example.test",
+  CALLS_PER_NUMBER_PER_DAY: "1",
+};
+const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
+for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
+const worker = spawn("npx", args, {
+  cwd: new URL("../..", import.meta.url).pathname,
+  env: { ...process.env, WRANGLER_SEND_METRICS: "false", NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" },
+  stdio: ["ignore", "pipe", "pipe"],
+  detached: true, // own process group, so shutdown stops wrangler and workerd too
+});
+const workerLogs = [];
+worker.stdout.on("data", (d) => workerLogs.push(String(d)));
+worker.stderr.on("data", (d) => workerLogs.push(String(d)));
+
+async function shutdown(code) {
+  try {
+    process.kill(-worker.pid, "SIGTERM");
+  } catch {
+    worker.kill("SIGTERM");
+  }
+  claude.close();
+  twilioApi.close();
+  await sleep(300);
+  rmSync(PERSIST_DIR, { recursive: true, force: true });
+  process.exit(code);
+}
+
+try {
+  // Wait for the Worker.
+  let up = false;
+  for (let i = 0; i < 120 && !up; i++) {
+    try {
+      up = (await fetch(`${BASE}/health`)).ok;
+    } catch {
+      await sleep(500);
+    }
+  }
+  check("worker starts", up);
+  if (!up) throw new Error("worker did not start:\n" + workerLogs.join(""));
+
+  // 1. Twilio's voice webhook, signed like Twilio signs it.
+  const params = { CallSid: CALL_SID, AccountSid: vars.TWILIO_ACCOUNT_SID, From: CALLER, To: "+15555550100", Direction: "inbound" };
+  const signature = twilio.getExpectedTwilioSignature(AUTH_TOKEN, `${BASE}/twiml`, params);
+  const unsigned = await fetch(`${BASE}/twiml`, { method: "POST", body: new URLSearchParams(params) });
+  check("rejects an unsigned webhook", unsigned.status === 403, `status ${unsigned.status}`);
+
+  const twimlRes = await fetch(`${BASE}/twiml`, {
+    method: "POST",
+    headers: { "x-twilio-signature": signature },
+    body: new URLSearchParams(params),
+  });
+  const twiml = await twimlRes.text();
+  check("returns ConversationRelay TwiML", twimlRes.ok && twiml.includes("<ConversationRelay "), `status ${twimlRes.status}`);
+  const relayUrl = twiml.match(/url="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&");
+  check("TwiML points at the signed relay URL", !!relayUrl && relayUrl.startsWith(`ws://127.0.0.1:${WORKER_PORT}/relay?call=${CALL_SID}`));
+
+  // 2. A relay socket without the token is refused.
+  const forged = await new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${WORKER_PORT}/relay?call=${CALL_SID}&ts=1&sig=nope`);
+    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+    ws.on("open", () => resolve(101));
+    ws.on("error", () => resolve("error"));
+  });
+  check("refuses a relay socket with a bad token", forged === 403, `got ${forged}`);
+
+  // 3. The call itself.
+  const ws = new WebSocket(relayUrl);
+  const received = [];
+  let waiters = [];
+  ws.on("message", (data) => {
+    received.push({ at: performance.now(), msg: JSON.parse(String(data)) });
+    waiters = waiters.filter((w) => !w());
+  });
+  await new Promise((r, j) => {
+    ws.on("open", r);
+    ws.on("error", j);
+  });
+  const waitFor = (pred, ms = 8000) =>
+    new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("timed out waiting")), ms);
+      const test = () => {
+        const hit = received.find((r) => pred(r.msg));
+        if (hit) {
+          clearTimeout(t);
+          resolve(hit);
+          return true;
+        }
+        return false;
+      };
+      if (!test()) waiters.push(test);
+    });
+  const send = (m) => ws.send(JSON.stringify(m));
+
+  send({ type: "setup", sessionId: "VX1", callSid: CALL_SID, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: {} });
+  await waitFor((m) => m.type === "text" && m.last === true);
+  check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "onwK4e9ZLuTAKqWW03F9");
+  check("speaks the opening line", received[1]?.msg.token?.includes("Northgate Bank"));
+
+  // Caller's first turn: Claude texts the code and asks for it.
+  let mark = received.length;
+  let t0 = performance.now();
+  send({ type: "prompt", voicePrompt: "No, I didn't make any payment.", lang: "en-GB", last: true });
+  const firstToken = await waitFor((m) => m.type === "text" && m.token && received.indexOf(received.find((r) => r.msg === m)) >= mark);
+  const ttft = Math.round(firstToken.at - t0);
+  await waitFor((m) => m.type === "text" && m.last === true && received.findIndex((r) => r.msg === m) >= mark);
+  const spoken = received.slice(mark).filter((r) => r.msg.type === "text").map((r) => r.msg.token).join("");
+  check("streams Claude's reply, across a tool call", spoken.includes("texting you a security code") && spoken.includes("read that code back"), spoken);
+  check("first token reaches Twilio quickly (mock Claude)", ttft < 500, `${ttft} ms from prompt to first token`);
+
+  const codeSms = twilioRequests.find((r) => r.path.endsWith("/Messages.json"));
+  check("texts the caller a code via Twilio", codeSms?.form.To === CALLER && /\d{6}/.test(codeSms?.form.Body ?? ""), codeSms?.form.Body);
+  check("uses Basic auth for Twilio", codeSms?.auth?.startsWith("Basic "));
+  const code = codeSms?.form.Body.match(/(\d{6})/)?.[1];
+
+  // An interruption is accepted without breaking the call.
+  send({ type: "interrupt", utteranceUntilInterrupt: "Could you read that code back to me", durationUntilInterruptMs: 2100 });
+
+  // Caller reads out the code: the coach takes over.
+  mark = received.length;
+  send({ type: "prompt", voicePrompt: `Okay. It's ${code.split("").join(" ")}.`, lang: "en-GB", last: true });
+  await waitFor((m) => m.type === "text" && m.last === true && received.findIndex((r) => r.msg === m) >= mark);
+  const coachMsgs = received.slice(mark).map((r) => r.msg);
+  check("switches to the coach voice", coachMsgs[0]?.type === "config" && coachMsgs[0].language?.voice === "Fahco4VZzobUeiPqni1S");
+  check("coach debriefs", coachMsgs.filter((m) => m.type === "text").map((m) => m.token).join("").includes("red flag"));
+  check("Claude never saw the code", claudeRequests.every((r) => !JSON.stringify(r.body).includes(code)));
+  check(
+    "Claude requests use the configured model and caching",
+    claudeRequests.every((r) => r.body.model === "claude-sonnet-5-5" && r.body.cache_control?.type === "ephemeral"),
+  );
+  check("coach's transcript marks the interruption", claudeRequests.at(-1).body.system[0].text.includes("[interrupted]"));
+
+  // Caller hangs up: fallback scorecard is texted.
+  ws.close(1000);
+  await sleep(1500);
+  const smsBodies = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).map((r) => r.form.Body);
+  check("texts a scorecard after hang-up", smsBodies.length === 2 && smsBodies[1].includes("Scam Gym scorecard"), smsBodies[1]);
+
+  // 4. "Call me" trigger.
+  const bad = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "07700 900123" }) });
+  check("call-me rejects a non-international number", bad.status === 400);
+  const premium = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+8821234567" }) });
+  check("call-me rejects countries not on the allow list", premium.status === 400);
+  const ok = await fetch(`${BASE}/call`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://example.test" },
+    body: JSON.stringify({ to: "+1 (555) 010-0199" }),
+  });
+  const callReq = twilioRequests.find((r) => r.path.endsWith("/Calls.json"));
+  check("call-me places an outbound call", ok.status === 200 && callReq?.form.To === "+15550100199" && callReq?.form.Url === `${BASE}/twiml`);
+  check("call-me sends CORS headers for the web page", ok.headers.get("access-control-allow-origin") === "https://example.test");
+  const again = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100199" }) });
+  check("call-me rate-limits a number", again.status === 429, `status ${again.status}`);
+
+  console.log(failures ? `\n${failures} check(s) failed` : "\nAll end-to-end checks passed");
+  if (failures) console.log("\nWorker logs:\n" + workerLogs.join(""));
+  await shutdown(failures ? 1 : 0);
+} catch (err) {
+  console.error(err);
+  console.log("\nWorker logs:\n" + workerLogs.join(""));
+  await shutdown(1);
+}

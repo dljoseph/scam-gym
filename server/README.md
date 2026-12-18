@@ -1,0 +1,95 @@
+# Scam Gym call server
+
+The real-time part of Scam Gym: a [Cloudflare Worker](https://developers.cloudflare.com/workers/) with one [Durable Object](https://developers.cloudflare.com/durable-objects/) per phone call. Twilio Conversation Relay handles speech-to-text, text-to-speech and turn-taking; this server swaps text with Twilio over a WebSocket and with Claude over the streaming Messages API.
+
+It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/cr-anthropic-demo](https://github.com/pkamp3/cr-anthropic-demo), MIT, branch `step4-tool-calling`) from Fastify to Workers, and has since grown the drill logic.
+
+## Routes
+
+| Route | Who calls it | What it does |
+| --- | --- | --- |
+| `POST /twiml` | Twilio voice webhook | Checks `X-Twilio-Signature`, then answers with `<Connect><ConversationRelay>`: en-GB, ElevenLabs voice, Deepgram, turn detection, `ignoreBackchannel`, and a safety intro as the welcome greeting. |
+| `GET /relay` | Conversation Relay | WebSocket. The URL carries a signed, call-bound token (30 minutes), so nobody else can open a socket and spend Claude tokens. Handed to the call's Durable Object. |
+| `POST /call` | "Call me" button | Twilio rings the visitor. E.164 numbers only, an allow list of country prefixes (`+1,+44`), 3 calls per number and 50 per day, CORS for the landing page. |
+| `GET /health` | You | Liveness check. |
+
+## How a call flows
+
+1. **Setup.** The Durable Object (named by `CallSid`) accepts the socket with the Hibernation API. On Conversation Relay's `setup` message it switches the voice to the scammer (Dynamic Configuration `config` message) and speaks a scripted opening line straight away, so there's no model round trip before the first words.
+2. **Scam phase.** Each caller turn goes to Claude with streaming on; text deltas go to Twilio as `{"type":"text","token":…,"last":false}` the moment they arrive. Claude has two tools:
+   - `send_security_code` texts the caller a six-digit code. **Claude never sees the code.**
+   - `end_drill(outcome)` ends the drill when the caller refuses (a win) or asks to stop.
+3. **Code check.** The server, not Claude, decides whether the caller read the code out: it turns their words into digits ("four eight double two…") and looks for four or more digits of the code in order. That's deterministic and can't be talked around.
+4. **Coach phase.** On any ending, the server switches voice to the coach, plays a scripted handover line while Claude starts the debrief, and gives the coach the timestamped transcript (digits redacted). The coach can `send_scorecard` (SMS) and `end_call`.
+5. **Hang-up.** If the caller hangs up mid-drill they win; a scorecard is texted if the coach hadn't sent one. Then the Durable Object deletes everything it stored about the call.
+
+Interruptions: Conversation Relay's `interrupt` message cancels the reply in flight. The next request tells Claude what the caller actually heard, as a note on the caller's next turn, so the conversation history stays append-only (which Claude Sonnet 5.5 requires for its thinking blocks).
+
+Limits: 14 caller turns in the scam phase, 10 minutes per call (a Durable Object alarm ends the session), and `TimeLimit` on outbound calls.
+
+## Claude settings
+
+- Model: `CLAUDE_MODEL`, default `claude-sonnet-5-5`. For Sonnet 5.5 the server sends `thinking: {type: "between_tools"}` (thinking off) and `effort: "low"` for speed, with server-side fallback (`fallbacks: "default"`). Haiku 5.5 and Opus 5.5 are handled too, if you want to trade speed against quality.
+- Prompt caching on the system prompt and the growing conversation.
+- A refusal in the scam phase ends the drill gracefully and hands over to the coach.
+
+## Cloudflare free plan
+
+Everything here fits the Workers Free plan: SQLite-backed Durable Objects, WebSocket Hibernation, and well under the daily quotas (about 28 hours of Durable Object time and 100,000 requests a day).
+
+The tight limit is CPU: 10 ms per invocation, and each WebSocket message is its own invocation. Measured with `npm run cpu` (the real engine and SDK in Node's V8, against pre-rendered Claude streams):
+
+| Message | Median | p95 | Worst, cold isolate |
+| --- | ---: | ---: | ---: |
+| `setup` (includes the warm-up below) | 0.02 ms | 0.5 ms | 7.6 ms |
+| caller turn, plain reply | 0.5 ms | 1.9 ms | 4.8 ms |
+| caller turn with a tool call | 0.8 ms | 3.1 ms | 6.5 ms |
+| code read out, coach handover | 0.5 ms | 3.6 ms | 4.9 ms |
+| `interrupt` | 0.05 ms | 0.14 ms | 0.8 ms |
+
+Without help, the first streamed reply on a fresh isolate cost about 10 ms while V8 compiled the SDK's stream parser. So during `setup`, which arrives while the welcome greeting is playing and has nothing else to do, the server runs a canned in-memory response through the same SDK path (`src/warmup.ts`). Waiting on Claude or Twilio doesn't count as CPU.
+
+These are estimates from Node. Once deployed, check real numbers in **Workers & Pages > scam-gym > Observability**, where each invocation logs `cpuTime`. Only if calls regularly hit `exceededCpu` (error 1102) is Workers Paid ($5 a month, 30 s CPU) worth it.
+
+## Run it locally
+
+```bash
+cd server
+npm install
+cp .dev.vars.example .dev.vars   # fill in real keys; .dev.vars is git-ignored
+npm run dev                      # http://localhost:8787
+```
+
+Tests use mocks only: no calls, texts or Claude tokens.
+
+```bash
+npm test           # unit tests (Vitest)
+npm run e2e        # whole drill through the real Workers runtime (wrangler dev), with mock Claude and Twilio
+npm run cpu        # CPU estimate per message
+npm run typecheck
+```
+
+## Deploy
+
+1. **Cloudflare (free).** Either connect the repo in the dashboard (**Workers & Pages > Create > Import a repository**, root directory `server`), or from a laptop: `npx wrangler login && npx wrangler deploy`. The Worker is called `scam-gym` and is served at `https://scam-gym.<your-subdomain>.workers.dev`.
+2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (or **Settings > Variables and Secrets** in the dashboard). Never commit them.
+3. **Settings.** Set `TWILIO_PHONE_NUMBER` in `wrangler.jsonc` (or the dashboard) to the drill number. The other `vars` have sensible defaults.
+4. **Twilio.** Upgrade the account (Conversation Relay isn't on trial accounts) and accept the Predictive and Generative AI/ML Features Addendum in the Twilio Console's Voice settings. Buy a number for the drill and set its **A call comes in** webhook to `https://scam-gym.<your-subdomain>.workers.dev/twiml` (HTTP POST).
+5. Ring the number.
+
+## Settings (`wrangler.jsonc` vars)
+
+| Name | Default | Notes |
+| --- | --- | --- |
+| `TWILIO_PHONE_NUMBER` | placeholder | The drill number, E.164. Sends the code and scorecard texts. |
+| `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | |
+| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Daniel" / Twilio's default en-GB voice | ElevenLabs voice IDs. If Twilio rejects the scammer's voice, the call keeps the coach's. |
+| `TTS_LANGUAGE`, `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `en-GB`, `ElevenLabs`, `Deepgram`, `nova-3-general` | |
+| `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
+| `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
+| `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `50`, the landing page | Guard rails for `POST /call`. |
+| `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |
+
+## Not yet verified on a live call
+
+These follow Twilio's documentation but need a real call to confirm: voice switching with the `config` message, text sent during the welcome greeting playing after it, the scammer's ElevenLabs voice ID being accepted, and how quickly `end` cuts off the coach's goodbye.

@@ -1,0 +1,76 @@
+// Bindings and settings. Secrets are set with `wrangler secret put` (or the
+// Cloudflare dashboard) and never committed; plain settings live in
+// wrangler.jsonc under "vars". For local development, copy .dev.vars.example
+// to .dev.vars.
+
+export interface Env {
+  CALL_SESSION: DurableObjectNamespace;
+  CALL_LIMITER: DurableObjectNamespace;
+
+  // Secrets
+  ANTHROPIC_API_KEY: string;
+  TWILIO_ACCOUNT_SID: string;
+  TWILIO_AUTH_TOKEN: string;
+
+  // Settings (wrangler.jsonc "vars")
+  TWILIO_PHONE_NUMBER: string;
+  CLAUDE_MODEL?: string;
+  CLAUDE_EFFORT?: string;
+  SCAMMER_VOICE?: string;
+  COACH_VOICE?: string;
+  TTS_PROVIDER?: string;
+  TTS_LANGUAGE?: string;
+  TRANSCRIPTION_PROVIDER?: string;
+  SPEECH_MODEL?: string;
+  TURN_DETECTION?: string;
+  MAX_CALL_SECONDS?: string;
+  MAX_SCAM_TURNS?: string;
+  ALLOWED_DIAL_PREFIXES?: string;
+  CALLS_PER_NUMBER_PER_DAY?: string;
+  CALLS_PER_DAY?: string;
+  ALLOWED_ORIGINS?: string;
+  VALIDATE_TWILIO_SIGNATURES?: string;
+
+  // Test-only overrides: point the Worker at local mock servers.
+  ANTHROPIC_BASE_URL?: string;
+  TWILIO_API_BASE?: string;
+}
+
+export interface Settings {
+  model: string;
+  effort: "low" | "medium" | "high";
+  scammerVoice: string;
+  coachVoice: string;
+  ttsProvider: string;
+  language: string;
+  transcriptionProvider: string;
+  speechModel: string;
+  turnDetection: boolean;
+  maxCallSeconds: number;
+  maxScamTurns: number;
+}
+
+function int(value: string | undefined, fallback: number): number {
+  const n = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function settings(env: Env): Settings {
+  const effort = env.CLAUDE_EFFORT === "medium" || env.CLAUDE_EFFORT === "high" ? env.CLAUDE_EFFORT : "low";
+  return {
+    model: env.CLAUDE_MODEL || "claude-sonnet-5-5",
+    effort,
+    // ElevenLabs voices. The coach default is Twilio's default en-GB voice, so
+    // the call always has a working voice even if the scammer's voice is
+    // rejected (Twilio then keeps the previous voice).
+    scammerVoice: env.SCAMMER_VOICE || "onwK4e9ZLuTAKqWW03F9",
+    coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S",
+    ttsProvider: env.TTS_PROVIDER || "ElevenLabs",
+    language: env.TTS_LANGUAGE || "en-GB",
+    transcriptionProvider: env.TRANSCRIPTION_PROVIDER || "Deepgram",
+    speechModel: env.SPEECH_MODEL || "nova-3-general",
+    turnDetection: (env.TURN_DETECTION ?? "true") !== "false",
+    maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
+    maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
+  };
+}
