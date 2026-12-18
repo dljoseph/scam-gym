@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scam Gym: spar with an AI scam caller</title>
+<meta name="description" content="Scam Gym rings you with a convincing AI scam caller, then a coach debriefs you. Practise hanging up before the real thing rings.">
+<style>
+  :root { --navy:#0b1530; --navy2:#121f45; --red:#f22f46; --teal:#2de2c4; --ink:#e9edf7; --muted:#a9b3cc; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: radial-gradient(1200px 600px at 80% -10%, #1d2d63 0%, var(--navy) 60%) fixed, var(--navy); color: var(--ink); line-height: 1.55; }
+  main { max-width: 860px; margin: 0 auto; padding: 56px 24px 80px; }
+  .badge { display:inline-block; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color: var(--teal); border:1px solid rgba(45,226,196,.4); padding:4px 10px; border-radius:999px; }
+  h1 { font-size: clamp(2.6rem, 7vw, 4.6rem); line-height:1; margin: 18px 0 10px; letter-spacing:-.02em; }
+  h1 span { color: var(--red); }
+  .lede { font-size: 1.25rem; color: var(--ink); max-width: 40ch; }
+  .card { background: var(--navy2); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 24px 26px; margin-top: 28px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  ol, ul { margin: 0; padding-left: 1.2em; }
+  li { margin: 6px 0; color: var(--muted); }
+  li strong { color: var(--ink); }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top: 18px; }
+  button { font: inherit; font-weight: 600; background: var(--red); color:#fff; border:0; border-radius: 10px; padding: 12px 20px; opacity:.55; cursor:not-allowed; }
+  .note { color: var(--muted); font-size: .95rem; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .9rem; }
+  a { color: var(--teal); }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">Twilio Voice AI Hackathon · in development</span>
+  <h1>SCAM <span>GYM</span></h1>
+  <p class="lede">Spar with a convincing AI scam caller on a real phone call, then get coached. Practise hanging up before the real thing rings.</p>
+
+  <div class="card">
+    <h2>Try a drill</h2>
+    <div class="cta">
+      <button type="button" disabled>Call me</button>
+      <span class="note">The phone line and "Call me" button go live once the call server is deployed.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How a drill works</h2>
+    <ol>
+      <li>The <strong>fraud team at Northgate Bank</strong> (a fictional bank) rings about a suspicious payment and piles on the pressure.</li>
+      <li>Mid-call it <strong>texts you a security code</strong> and pushes you to read it back "to verify".</li>
+      <li>Read it out and you lose. <strong>Refuse or hang up</strong> and you win.</li>
+      <li>A friendly <strong>coach</strong> takes over, debriefs the red flags and texts you a scorecard.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Safe by design</h2>
+    <ul>
+      <li>Fictional brands only, never a real bank.</li>
+      <li>It never asks for or stores real card numbers, PINs or passwords.</li>
+      <li>Drill calls only go to people who ask for one.</li>
+    </ul>
+  </div>
+
+  <footer>Built with Twilio Conversation Relay and Claude. Open source on <a href="https://github.com/dljoseph/scam-gym">GitHub</a> (MIT licence).</footer>
+</main>
+</body>
+</html>
