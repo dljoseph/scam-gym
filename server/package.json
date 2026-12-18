@@ -1,0 +1,28 @@
+{
+  "name": "scam-gym-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scam Gym call server: Twilio Conversation Relay + Claude on Cloudflare Workers and Durable Objects",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node test/e2e/run.mjs",
+    "cpu": "node test/cpu/run.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "esbuild": "0.28.2",
+    "twilio": "^6.4.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0",
+    "ws": "^8.23.4"
+  }
+}

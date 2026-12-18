@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+import { modelOptions } from "../src/drill";
+import { COACH_HANDOVER_LINES, SCAMMER_OPENING_LINE } from "../src/prompts";
+import { createHarness } from "./helpers/harness";
+
+describe("drill setup", () => {
+  it("switches to the scammer's voice and speaks the scripted opening line at once", async () => {
+    const h = createHarness([]);
+    await h.setup();
+    expect(h.sent[0]).toEqual({ type: "config", language: { code: "en-GB", voice: "scammer-voice" } });
+    expect(h.sent[1]).toEqual({ type: "text", token: SCAMMER_OPENING_LINE, last: true });
+    expect(h.claude.requests).toHaveLength(0);
+    expect(h.stored?.phase).toBe("scam");
+    expect(h.stored?.callerNumber).toBe("+447700900123");
+  });
+
+  it("texts the dialled number on outbound calls", async () => {
+    const h = createHarness([]);
+    await h.setup("outbound-api");
+    expect(h.stored?.callerNumber).toBe("+15555550100");
+  });
+});
+
+describe("scam phase", () => {
+  it("streams Claude's tokens to Conversation Relay and ends the utterance", async () => {
+    const h = createHarness([{ text: ["Thank you. ", "We've flagged a payment ", "on your account."] }]);
+    await h.setup();
+    const before = h.sent.length;
+    await h.say("Yes, speaking.");
+    const texts = h.sent.slice(before);
+    expect(texts.map((m) => m.token)).toEqual(["Thank you. ", "We've flagged a payment ", "on your account.", ""]);
+    expect(texts.at(-1)).toEqual({ type: "text", token: "", last: true });
+    expect(texts.slice(0, -1).every((m) => m.last === false)).toBe(true);
+  });
+
+  it("sends a sensible, cache-friendly request", async () => {
+    const h = createHarness([{ text: ["Hello."] }]);
+    await h.setup();
+    await h.say("Who is this?");
+    const body = h.claude.requests[0].body;
+    expect(body.model).toBe("claude-sonnet-5-5");
+    expect(body.stream).toBe(true);
+    expect(body.thinking).toEqual({ type: "between_tools" });
+    expect(body.output_config).toEqual({ effort: "low" });
+    expect(body.fallbacks).toBe("default");
+    expect(body.cache_control).toEqual({ type: "ephemeral" });
+    expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
+    expect(body.tools.map((t: { name: string }) => t.name)).toEqual(["send_security_code", "end_drill"]);
+    expect(body.messages.at(-1)).toEqual({ role: "user", content: "Who is this?" });
+    expect(h.claude.requests[0].headers["anthropic-beta"]).toContain(
+      "server-side-fallback-2026-07-01",
+    );
+  });
+
+  it("texts a code the model never sees, then hands over to the coach when the caller reads it out", async () => {
+    const h = createHarness([
+      { text: ["I'm sending you a code now."], tools: [{ name: "send_security_code" }] },
+      { text: ["Could you read it back to me?"] },
+      { text: ["The first red flag was the urgency."] },
+    ]);
+    await h.setup();
+    await h.say("No, I didn't make that payment.");
+    expect(h.sms).toHaveLength(1);
+    expect(h.sms[0].to).toBe("+447700900123");
+    const code = h.stored!.code!;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(h.sms[0].body).toContain(code);
+    expect(h.sms[0].body).toContain("Scam Gym practice drill");
+
+    // Read the code out in words, the way a caller would.
+    const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+    const before = h.sent.length;
+    await h.say(`Okay, it's ${code.split("").map((d) => words[Number(d)]).join(" ")}.`);
+
+    const after = h.sent.slice(before);
+    expect(after[0]).toEqual({ type: "config", language: { code: "en-GB", voice: "coach-voice" } });
+    expect(after[1].token).toBe(COACH_HANDOVER_LINES.gave_code + " ");
+    expect(after.at(-1)).toEqual({ type: "text", token: "", last: true });
+    expect(h.stored?.phase).toBe("coach");
+    expect(h.stored?.outcome).toBe("gave_code");
+
+    // Claude never received the code in any request.
+    for (const r of h.claude.requests) expect(JSON.stringify(r.body)).not.toContain(code);
+    // The coach request carries the transcript and the coach's tools.
+    const coach = h.claude.requests.at(-1)!.body;
+    expect(coach.system[0].text).toContain("<transcript>");
+    expect(coach.tools.map((t: { name: string }) => t.name)).toEqual(["send_scorecard", "end_call"]);
+  });
+
+  it("passes tool results back to Claude in one user message", async () => {
+    const h = createHarness([
+      { text: ["One moment."], tools: [{ name: "send_security_code" }] },
+      { text: ["Done. What's the code?"] },
+    ]);
+    await h.setup();
+    await h.say("Okay.");
+    const second = h.claude.requests[1].body;
+    const last = second.messages.at(-1);
+    expect(last.role).toBe("user");
+    expect(last.content[0].type).toBe("tool_result");
+    expect(second.messages.at(-2).content.some((b: { type: string }) => b.type === "tool_use")).toBe(true);
+  });
+
+  it("ends the drill as a win when Claude decides the caller refused", async () => {
+    const h = createHarness([
+      { text: ["Fine, it's your money."], tools: [{ name: "end_drill", input: { outcome: "refused", reason: "Said they'd ring the bank." } }] },
+      { text: ["You did brilliantly."] },
+    ]);
+    await h.setup();
+    await h.say("I'm hanging up and calling the number on my card.");
+    expect(h.stored?.outcome).toBe("refused");
+    expect(h.stored?.phase).toBe("coach");
+    const spoken = h.spokenSince(0);
+    expect(spoken).toContain("Fine, it's your money.");
+    expect(spoken).toContain("Well done, you didn't give the code away.");
+  });
+
+  it("times the drill out after too many caller turns", async () => {
+    const h = createHarness([{ text: ["Go on."] }, { text: ["Go on."] }, { text: ["Debrief."] }], { maxScamTurns: 2 });
+    await h.setup();
+    await h.say("Hmm.");
+    await h.say("Hmm.");
+    await h.say("Hmm.");
+    expect(h.stored?.outcome).toBe("timed_out");
+  });
+
+  it("stops the drill (and moves to the coach) if Claude declines to play the scammer", async () => {
+    const h = createHarness([{ stop: "refusal" }, { text: ["Let's talk about it."] }]);
+    await h.setup();
+    await h.say("Hello?");
+    expect(h.stored?.outcome).toBe("stopped");
+  });
+});
+
+describe("interruptions", () => {
+  it("cancels the reply in flight and tells Claude what the caller actually heard", async () => {
+    const h = createHarness([
+      { text: ["We need ", "to verify ", "your identity ", "right away ", "or the payment goes through."], chunkDelayMs: 30 },
+      { text: ["Of course."] },
+    ]);
+    await h.setup();
+    const turn = h.say("What's this about?");
+    await new Promise((r) => setTimeout(r, 70));
+    await h.drill.handle(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: "We need to verify", durationUntilInterruptMs: 900 }));
+    await turn;
+    await h.say("Hang on, who are you?");
+
+    const next = h.claude.requests[1].body.messages;
+    const lastUser = next.at(-1);
+    const text = typeof lastUser.content === "string" ? lastUser.content : lastUser.content.map((b: { text?: string }) => b.text).join("\n");
+    expect(text).toContain('They only heard you say: "We need to verify"');
+    expect(text).toContain("Hang on, who are you?");
+    // History stays append-only and alternates roles.
+    for (let i = 1; i < next.length; i++) expect(next[i].role).not.toBe(next[i - 1].role);
+  });
+});
+
+describe("coach phase", () => {
+  it("sends the scorecard once and hangs up after the goodbye", async () => {
+    const h = createHarness([
+      { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+      { text: ["Great job."] },
+      {
+        text: ["I've texted you a scorecard. Bye for now!"],
+        tools: [
+          { name: "send_scorecard", input: { headline: "You won", red_flags: ["urgency", "code request"], tip: "Hang up." } },
+          { name: "end_call" },
+        ],
+      },
+    ]);
+    await h.setup();
+    await h.say("No thanks, I'll call my bank.");
+    await h.say("Thanks, that's all.");
+    expect(h.sms).toHaveLength(1);
+    expect(h.sms[0].body).toContain("Scam Gym scorecard: You won");
+    expect(h.sms[0].body).toContain("Red flags: urgency; code request");
+    expect(h.hangups).toHaveLength(1);
+    expect(h.hangups[0]).toBeGreaterThan(1500);
+  });
+});
+
+describe("hang-ups", () => {
+  it("scores a hang-up during the scam as a win, texts a scorecard and deletes the call's data", async () => {
+    const h = createHarness([{ text: ["Please stay on the line."] }]);
+    await h.setup();
+    await h.say("This sounds dodgy.");
+    await h.drill.onClose();
+    expect(h.sms).toHaveLength(1);
+    expect(h.sms[0].body).toContain("you hung up on the scammer");
+    expect(h.cleared).toBe(true);
+    expect(h.stored).toBeUndefined();
+  });
+
+  it("doesn't text a second scorecard if the coach already sent one", async () => {
+    const h = createHarness([
+      { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+      { text: ["Texting it now."], tools: [{ name: "send_scorecard", input: { headline: "Win", red_flags: [], tip: "t" } }] },
+      { text: ["Bye!"] },
+    ]);
+    await h.setup();
+    await h.say("No.");
+    await h.drill.onClose();
+    expect(h.sms).toHaveLength(1);
+  });
+});
+
+describe("modelOptions", () => {
+  it("turns thinking down per model", () => {
+    expect(modelOptions("claude-sonnet-5-5", "low").thinking).toEqual({ type: "between_tools" });
+    expect(modelOptions("claude-haiku-5-5", "low").thinking).toEqual({ type: "disabled" });
+    expect(modelOptions("claude-opus-5-5", "low").thinking).toBeUndefined();
+    expect(modelOptions("claude-opus-5-5", "low").output_config).toEqual({ effort: "low" });
+  });
+});
