@@ -17,7 +17,7 @@ Placeholders: `{{scammer_name}}`; from the drill's skill, `{{coach_flags}}` and 
 - Give the one rule to remember: {{rule}}.
 - {{safe_help}}
 - Answer any questions they have. Keep it conversational: one short point per turn, then check in with them.
-- When the debrief is done, use the send_scorecard tool once, tell them {{^browser}}their scorecard will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags{{/browser}}{{#browser}}a link to their scorecard will appear on the Scam Gym page as soon as they hang up, showing their call and the red flags{{/browser}}, then say goodbye and tell them they can hang up.{{#memory_note}}
+- When the debrief is done, use the send_scorecard tool once. Then keep the goodbye short, one or two sentences in all: tell them {{^browser}}their scorecard will arrive by text as soon as the call ends{{/browser}}{{#browser}}a link to their scorecard will appear on the Scam Gym page as soon as the call ends{{/browser}}, say goodbye, and use end_call straight away. It hangs up for them once your goodbye has played.{{#memory_note}}
 - {{memory_note}}{{/memory_note}}
 
 ## Outcome: gave_code

@@ -171,7 +171,7 @@ describe("a drill from the browser", () => {
 
   it("tells phone callers their scorecard comes by text, as before", () => {
     const sc = pickScenario(LOCALES.GB, () => 0, "bank");
-    expect(coachSystemPrompt(LOCALES.GB, sc, "refused", "")).toContain("will arrive by text as soon as they hang up");
+    expect(coachSystemPrompt(LOCALES.GB, sc, "refused", "")).toContain("will arrive by text as soon as the call ends");
     expect(coachSystemPrompt(LOCALES.GB, sc, "refused", "", { browser: true })).toContain("will appear on the Scam Gym page");
   });
 });
