@@ -593,7 +593,7 @@
       who.textContent = "Unknown caller";
       what.textContent = s.stage === "calling" ? "Placing the call…" : "Ringing your phone now. Pick up!";
     } else if (s.stage === "answered" || s.stage === "scam" || s.stage === "code") {
-      avatar.textContent = "S"; avatar.classList.add("live");
+      avatar.textContent = "J"; avatar.classList.add("live");
       who.textContent = "Julie";
       what.textContent = s.stage === "code" ? "She's sent you a code. Will you read it out?" : "On the line. Stay sharp.";
     } else if (s.stage === "coach") {
