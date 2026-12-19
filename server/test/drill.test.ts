@@ -281,6 +281,37 @@ describe("scam phase", () => {
     expect(h.stored?.outcome).toBe("stopped");
   });
 
+  it("holds the code text until Julie has said she's sending it (Darren's bank drill)", async () => {
+    const line = "We've stopped a payment of six hundred and forty-nine pounds at Currys. I'm texting you a security code now.";
+    const h = createHarness([{ text: [line], tools: [{ name: "send_security_code" }] }, { text: ["It should come through in a moment."] }]);
+    await h.setup();
+    await h.say("Oh no, what's happened?");
+    expect(h.sms).toHaveLength(1);
+    // About eight seconds of speech, less the second or so a text takes to arrive.
+    expect(h.sleeps).toHaveLength(1);
+    expect(h.sleeps[0]).toBeGreaterThan(5000);
+    expect(h.sleeps[0]).toBeLessThan(9000);
+    expect(h.logs.find((l) => l.event === "code.held")).toBeDefined();
+  });
+
+  it("sends the code at once if the caller has just talked over her", async () => {
+    const h = createHarness([{ text: ["We've stopped a payment of six hundred and forty-nine pounds at Currys."] }, { tools: [{ name: "send_security_code" }] }, { text: ["It's on its way."] }]);
+    await h.setup();
+    await h.say("Hello?");
+    await h.drill.handle(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: "We've stopped", durationUntilInterruptMs: 900 }));
+    await h.say("Just send me the code then.");
+    expect(h.sms).toHaveLength(1);
+    expect(h.sleeps).toHaveLength(0);
+  });
+
+  it("never holds the code when the wait is switched off", async () => {
+    const h = createHarness([{ text: ["I'm texting you a security code now, it'll come through in a moment."], tools: [{ name: "send_security_code" }] }, { text: ["Okay."] }], { maxCodeDelayMs: 0 });
+    await h.setup();
+    await h.say("Go on.");
+    expect(h.sms).toHaveLength(1);
+    expect(h.sleeps).toHaveLength(0);
+  });
+
   it("times the drill out after too many caller turns", async () => {
     const h = createHarness([{ text: ["Go on."] }, { text: ["Go on."] }, { text: ["Debrief."] }], { maxScamTurns: 2 });
     await h.setup();

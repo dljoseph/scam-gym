@@ -56,6 +56,8 @@ export interface Env {
   MAX_SCAM_TURNS?: string;
   /** Caller turns Julie must keep pushing for before a refusal can end the drill. */
   REFUSAL_TURNS?: string;
+  /** Longest the code text waits for Julie to finish saying she's sending it (0 = never waits). */
+  MAX_CODE_DELAY_MS?: string;
   ALLOWED_DIAL_PREFIXES?: string;
   CALLS_PER_NUMBER_PER_DAY?: string;
   CALLS_PER_DAY?: string;
@@ -107,6 +109,8 @@ export interface Settings {
    * a few times instead of giving up at the first "no". "Stop" is never held.
    */
   refusalTurns: number;
+  /** Longest the code text is held back until Julie has said she's sending it (0 = never). */
+  maxCodeDelayMs: number;
   /** Days a caller's memory is kept after their latest drill. */
   memoryDays: number;
 }
@@ -152,6 +156,7 @@ export function settings(env: Env): Settings {
     maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
     maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
     refusalTurns: int(env.REFUSAL_TURNS, 3),
+    maxCodeDelayMs: nonNegativeInt(env.MAX_CODE_DELAY_MS, 12000),
     memoryDays: int(env.MEMORY_DAYS, 90),
   };
 }

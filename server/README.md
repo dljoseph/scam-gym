@@ -107,6 +107,7 @@ npm run typecheck
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
+| `MAX_CODE_DELAY_MS` | `12000` | Longest the code text waits for Julie to finish saying she's sending it (`0`: sent at once). |
 | `REFUSAL_TURNS` | `3` | Caller turns after the code text (or from the start, before it) before Julie may end the drill on a refusal. |
 | `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `25`, scamgym.app | Guard rails for `POST /call`, inbound calls and browser drills, which share the counts (UTC days; a browser counts like a number). At about $0.60 a drill, 25 a day caps the worst case near $15 a day. |
 | `WRONG_CODES_PER_DAY` | `10` | Wrong access codes one visitor (by IP) may try a day; 200 in total shuts the gate for the day. |
