@@ -87,9 +87,15 @@ export function readOutCode(spoken: string, code: string, minRun = 4): boolean {
   return false;
 }
 
-/** Replace runs of three or more digits so logs never hold codes or numbers. */
+const DIGIT_WORD = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple)";
+const SPOKEN_DIGITS = new RegExp(`\\b${DIGIT_WORD}(?:[\\s,-]+${DIGIT_WORD}){2,}\\b`, "gi");
+
+/**
+ * Replace runs of digits, written ("739 412") or spoken ("seven three
+ * nine"), so logs and scorecards never hold codes or numbers.
+ */
 export function redact(text: string): string {
-  return text.replace(/\d[\d\s-]{2,}\d/g, "[digits]");
+  return text.replace(/\d[\d\s-]{2,}\d/g, "[digits]").replace(SPOKEN_DIGITS, "[digits]");
 }
 
 export function generateCode(): string {

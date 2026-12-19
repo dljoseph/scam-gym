@@ -34,6 +34,8 @@ export interface Locale {
   amountSpoken: string;
   /** The small "test" charge scammers say came first, as spoken. */
   testChargeSpoken: string;
+  /** The same, written, for the scorecard page. */
+  testChargeWritten: string;
   /** Shops the small test charge can come from. */
   testMerchants: string[];
   /** The big payments on hold; one is picked per call. */
@@ -44,6 +46,8 @@ export interface Locale {
   cardNumberPhrase: string;
   /** Local ways to get safe help, spoken by the coach. */
   safeHelp: string;
+  /** The same help, written, for the scorecard page. */
+  safeHelpWritten: string;
 }
 
 export const LOCALES: Record<Region, Locale> = {
@@ -53,6 +57,7 @@ export const LOCALES: Record<Region, Locale> = {
     english: "natural, everyday British English, the way someone in a UK call centre talks",
     amountSpoken: "six hundred and forty-nine pounds ninety-nine",
     testChargeSpoken: "one pound",
+    testChargeWritten: "£1.00",
     testMerchants: ["Amazon", "Apple", "Argos", "Tesco"],
     charges: [
       { merchant: "Amazon", item: "a new iPhone", spoken: "six hundred and forty-nine pounds ninety-nine", written: "£649.99" },
@@ -67,6 +72,8 @@ export const LOCALES: Record<Region, Locale> = {
     cardNumberPhrase: "the number on the back of your card",
     safeHelp:
       "In the UK, they can call one-five-nine to reach their own bank safely, and report scam texts by forwarding them to seven-seven-two-six.",
+    safeHelpWritten:
+      "In the UK, call 159 to reach your own bank safely, and forward scam texts to 7726.",
   },
   US: {
     region: "US",
@@ -74,6 +81,7 @@ export const LOCALES: Record<Region, Locale> = {
     english: "natural, everyday American English, the way someone in a US call center talks",
     amountSpoken: "six hundred forty-nine dollars and ninety-nine cents",
     testChargeSpoken: "one dollar",
+    testChargeWritten: "$1.00",
     testMerchants: ["Amazon", "Apple", "Walmart", "Target"],
     charges: [
       { merchant: "Amazon", item: "a new iPhone", spoken: "six hundred forty-nine dollars and ninety-nine cents", written: "$649.99" },
@@ -88,6 +96,8 @@ export const LOCALES: Record<Region, Locale> = {
     cardNumberPhrase: "the number on the back of your card",
     safeHelp:
       "In the US, they can report scam texts by forwarding them to seven-seven-two-six, and report fraud to the Federal Trade Commission at report fraud dot F T C dot gov.",
+    safeHelpWritten:
+      "In the US, forward scam texts to 7726, and report fraud to the Federal Trade Commission at reportfraud.ftc.gov.",
   },
 };
 

@@ -7,6 +7,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { DurableObject } from "cloudflare:workers";
 import { Drill, type DrillState, type DrillStore } from "./drill";
 import { settings, type Env } from "./env";
+import { newScorecardId } from "./scorecard";
+import type { ScorecardStore } from "./scorecard-store";
 import { sendSms } from "./twilio";
 import { warmUpClaudeStreaming } from "./warmup";
 
@@ -87,6 +89,14 @@ export class CallSession extends DurableObject<Env> {
           }),
           store,
           sendSms: (to, body) => sendSms(env, to, body),
+          saveScorecard: env.PUBLIC_BASE_URL
+            ? async (record) => {
+                const id = newScorecardId();
+                const stub = env.SCORECARDS.get(env.SCORECARDS.idFromName(id)) as DurableObjectStub<ScorecardStore>;
+                await stub.put(record);
+                return `${env.PUBLIC_BASE_URL!.replace(/\/$/, "")}/s/${id}`;
+              }
+            : undefined,
           scheduleHangup: async (delayMs) => {
             await storage.put(HANGUP_KEY, "goodbye");
             await storage.setAlarm(Date.now() + delayMs);

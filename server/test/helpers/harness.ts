@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { Drill, type DrillState } from "../../src/drill";
 import type { Settings } from "../../src/env";
+import type { ScorecardRecord } from "../../src/scorecard";
 // @ts-expect-error plain JS helper
 import { mockClaudeFetch } from "./mock-claude.mjs";
 
@@ -8,6 +9,7 @@ export const TEST_SETTINGS: Settings = {
   model: "claude-sonnet-5-5",
   scammerModel: "claude-sonnet-5-5",
   fillerAfterMs: 0,
+  scorecardDays: 30,
   effort: "low",
   scammerVoice: "scammer-voice",
   coachVoice: "coach-voice",
@@ -32,6 +34,8 @@ export interface HarnessOptions {
   random?: () => number;
   /** Make every text fail the way Twilio rejects one (default: texts succeed). */
   smsFails?: boolean;
+  /** Store scorecard pages (default: off, so texts carry the scorecard). */
+  scorecards?: boolean;
 }
 
 export function createHarness(script: Reply[], overrides: Partial<Settings> = {}, options: HarnessOptions = {}) {
@@ -40,6 +44,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
   const sms: { to: string; body: string }[] = [];
   const hangups: number[] = [];
   const logs: { event: string; data?: Record<string, unknown> }[] = [];
+  const scorecards: ScorecardRecord[] = [];
   let stored: DrillState | undefined;
   let cleared = false;
 
@@ -66,6 +71,12 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
       },
       now: () => Date.now(),
       random: options.random,
+      saveScorecard: options.scorecards
+        ? async (record) => {
+            scorecards.push(structuredClone(record));
+            return `https://scam-gym.test/s/${"A".repeat(22)}`;
+          }
+        : undefined,
       log: (event, data) => logs.push({ event, data }),
     },
     { send: (data: string) => sent.push(JSON.parse(data)) },
@@ -99,6 +110,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
     sms,
     hangups,
     logs,
+    scorecards,
     setup,
     say,
     spokenSince,

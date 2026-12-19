@@ -11,7 +11,7 @@ import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import twilio from "twilio";
 import WebSocket from "ws";
-import { sseEvents } from "../helpers/mock-claude.mjs";
+import { jsonMessage, sseEvents } from "../helpers/mock-claude.mjs";
 
 const AUTH_TOKEN = "e2e_test_auth_token";
 const WORKER_PORT = 8799;
@@ -36,6 +36,17 @@ const claudeScript = [
   { text: ["Thank you. ", "We've stopped a payment of six hundred and forty-nine pounds ninety-nine at Amazon. ", "I'm texting you a security code now."], tools: [{ name: "send_security_code" }] },
   { text: ["Could you read that code back to me, ", "so the system can confirm it's you?"] },
   { text: ["The big red flag was being asked to read out a code."] },
+  // After hang-up: the analysis behind the scorecard page (not streamed).
+  {
+    json: {
+      headline: "you read the code out",
+      tip: "Your bank will never ask you to read a code back.",
+      moments: [
+        { t: 1, kind: "red_flag", title: "A code you didn't ask for", why: "Real fraud teams never need it read back." },
+        { t: 2, kind: "red_flag", title: "Reading the code out", why: "That code approves the payment." },
+      ],
+    },
+  },
 ];
 const claudeRequests = [];
 const claude = http.createServer((req, res) => {
@@ -44,6 +55,11 @@ const claude = http.createServer((req, res) => {
   req.on("end", async () => {
     claudeRequests.push({ path: req.url, headers: req.headers, body: JSON.parse(body || "{}") });
     const reply = claudeScript.shift() ?? { text: ["Sorry?"] };
+    if (!JSON.parse(body || "{}").stream) {
+      res.writeHead(200, { "content-type": "application/json", "request-id": "req_e2e" });
+      res.end(JSON.stringify(jsonMessage(reply)));
+      return;
+    }
     res.writeHead(200, { "content-type": "text/event-stream", "request-id": "req_e2e" });
     for (const e of sseEvents(reply)) {
       res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
@@ -81,6 +97,7 @@ const vars = {
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${claudePort}`,
   TWILIO_API_BASE: `http://127.0.0.1:${twilioPort}`,
   ALLOWED_ORIGINS: "https://example.test",
+  PUBLIC_BASE_URL: BASE,
   CALLS_PER_NUMBER_PER_DAY: "1",
 };
 const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
@@ -215,11 +232,22 @@ try {
   check("UK texts go via the ScamGym Messaging Service", codeSms.form.MessagingServiceSid?.startsWith("MG") && !codeSms.form.From);
   check("coach's transcript marks the interruption", claudeRequests.at(-1).body.system[0].text.includes("[interrupted]"));
 
-  // Caller hangs up: fallback scorecard is texted.
+  // Caller hangs up: the scorecard is analysed, stored and texted as a link.
   ws.close(1000);
-  await sleep(1500);
-  const smsBodies = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).map((r) => r.form.Body);
-  check("texts a scorecard after hang-up", smsBodies.length === 2 && smsBodies[1].includes("Scam Gym scorecard"), smsBodies[1]);
+  let smsBodies = [];
+  for (let i = 0; i < 40 && smsBodies.length < 2; i++) {
+    await sleep(250);
+    smsBodies = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).map((r) => r.form.Body);
+  }
+  const link = smsBodies[1]?.match(/https?:\/\/\S+\/s\/[A-Za-z0-9_-]{22}/)?.[0];
+  check("texts a scorecard link after hang-up", smsBodies.length === 2 && smsBodies[1].includes("Scam Gym scorecard") && !!link, smsBodies[1]);
+  const page = link ? await fetch(link) : undefined;
+  const html = page ? await page.text() : "";
+  check("scorecard page loads", page?.status === 200 && html.includes("Your call, moment by moment") && html.includes("Reading the code out"), `status ${page?.status}`);
+  check("scorecard page hides the code and the number", !html.includes(code) && !html.includes(CALLER) && !html.includes(CALLER.slice(3)));
+  check("scorecard page is private", page?.headers.get("x-robots-tag")?.includes("noindex") && page?.headers.get("cache-control")?.includes("no-store"));
+  const missing = await fetch(`${BASE}/s/AAAAAAAAAAAAAAAAAAAAAA`);
+  check("unknown scorecard links 404", missing.status === 404, `status ${missing.status}`);
 
   // 4. "Call me" trigger.
   const bad = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "07700 900123" }) });
