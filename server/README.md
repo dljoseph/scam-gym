@@ -10,8 +10,11 @@ It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/c
 | --- | --- | --- |
 | `POST /twiml` | Twilio voice webhook | Checks `X-Twilio-Signature`, then answers with `<Connect><ConversationRelay>`: en-GB, ElevenLabs voice, Deepgram, turn detection, `ignoreBackchannel`, and a safety intro as the welcome greeting. |
 | `GET /relay` | Conversation Relay | WebSocket. The URL carries a signed, call-bound token (30 minutes), so nobody else can open a socket and spend Claude tokens. Handed to the call's Durable Object. |
-| `POST /call` | "Call me" button | Twilio rings the visitor. E.164 numbers only, an allow list of country prefixes (`+1,+44`), 3 calls per number and 50 per day, CORS for the landing page. |
-| `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44..."}`) to check texts arrive. Same guards as `/call`, 2 texts per number per day. |
+| `POST /unlock` | The try-it page | Checks a judge's access code (`{"code": "..."}`) and answers with the drill number and limits. |
+| `POST /call` | "Call me" button | Twilio rings the visitor. Needs `code` (an access code), `consent: true` and `to` (E.164, on the allow list of country prefixes `+1,+44`); optional `scam`. 3 drills per number and 25 per day, shared with inbound calls. CORS for the landing page. Answers with a `watch` token. |
+| `GET /watch?w=` | The try-it page | The call's live progress: `calling`, `ringing`, `answered`, `scam`, `code` (with the practice code text, for testers whose texts don't arrive), `coach`, `ended` (with the scorecard link) or `missed`. Only the page that placed the call has the token; it expires 2 hours after the call. |
+| `POST /call-events` | Twilio status callbacks | Ringing, answered, completed, busy, no answer. Signature checked. |
+| `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44...", "code": "..."}`) to check texts arrive. Same gate as `/call`, 2 texts per number per day. |
 | `GET /s/:id` | The caller, from the end-of-call text | The call's scorecard page: outcome, the redacted drill as a timeline with red flags and good moves marked, and tips. The id is 128 random bits, so the link can't be guessed; no login. `noindex`, `no-store`, a strict CSP, and 404 once it expires. |
 | `GET /health` | You | Liveness check. |
 
@@ -77,7 +80,7 @@ npm run typecheck
 ## Deploy
 
 1. **Cloudflare (free).** Either connect the repo in the dashboard (**Workers & Pages > Create > Import a repository**, root directory `server`), or from a laptop: `npx wrangler login && npx wrangler deploy`. The Worker is called `scam-gym` and is served at `https://scam-gym.<your-subdomain>.workers.dev`.
-2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (or **Settings > Variables and Secrets** in the dashboard). Never commit them.
+2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `ACCESS_CODES` (or **Settings > Variables and Secrets** in the dashboard). Never commit them. `ACCESS_CODES` is a comma-separated list of codes for the try-it page (at least 8 letters or digits each; case, spaces and dashes are ignored). While it's unset, "Call me" and the test text are switched off, so deleting it is the kill switch. Inbound calls to the number keep working, within the daily limits.
 3. **Settings.** Set `TWILIO_PHONE_NUMBER` in `wrangler.jsonc` (or the dashboard) to the drill number. The other `vars` have sensible defaults.
 4. **Twilio.** Upgrade the account (Conversation Relay isn't on trial accounts) and accept the Predictive and Generative AI/ML Features Addendum in the Twilio Console's Voice settings. Buy a number for the drill and set its **A call comes in** webhook to `https://scam-gym.<your-subdomain>.workers.dev/twiml` (HTTP POST).
 5. Ring the number.
@@ -97,7 +100,8 @@ npm run typecheck
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
-| `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `50`, the landing page | Guard rails for `POST /call`. |
+| `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `25`, the landing page | Guard rails for `POST /call` and inbound calls, which share the counts (UTC days). At about $0.60 a drill, 25 a day caps the worst case near $15 a day. |
+| `WRONG_CODES_PER_DAY` | `10` | Wrong access codes one visitor (by IP) may try a day; 200 in total shuts the gate for the day. |
 | `PUBLIC_BASE_URL`, `SCORECARD_DAYS` | the workers.dev URL, `30` | Scorecard links are `PUBLIC_BASE_URL/s/<id>`; unset means no page, just a texted summary. Records delete themselves after `SCORECARD_DAYS`. |
 | `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |
 

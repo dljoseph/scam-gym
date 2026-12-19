@@ -1,6 +1,8 @@
 // Cloudflare Workers config for the Scam Gym call server (Workers Free plan).
 // Secrets are NOT set here: run `npx wrangler secret put ANTHROPIC_API_KEY`
-// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN), or add them in the dashboard.
+// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ACCESS_CODES), or add them in
+// the dashboard. ACCESS_CODES holds the judges' access codes for "Call me";
+// while it's unset, "Call me" and the test text are switched off.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "scam-gym",
@@ -12,13 +14,15 @@
     "bindings": [
       { "name": "CALL_SESSION", "class_name": "CallSession" },
       { "name": "CALL_LIMITER", "class_name": "CallLimiter" },
-      { "name": "SCORECARDS", "class_name": "ScorecardStore" }
+      { "name": "SCORECARDS", "class_name": "ScorecardStore" },
+      { "name": "CALL_WATCH", "class_name": "CallWatch" }
     ]
   },
   // The Free plan only offers SQLite-backed Durable Objects.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["CallSession", "CallLimiter"] },
-    { "tag": "v2", "new_sqlite_classes": ["ScorecardStore"] }
+    { "tag": "v2", "new_sqlite_classes": ["ScorecardStore"] },
+    { "tag": "v3", "new_sqlite_classes": ["CallWatch"] }
   ],
   "vars": {
     // E.164 Twilio number that callers ring and that sends the drill texts.
@@ -51,10 +55,12 @@
     "SPEECH_TIMEOUT_MS": "1200",
     "MAX_CALL_SECONDS": "600",
     "MAX_SCAM_TURNS": "14",
-    // "Call me" guard rails.
+    // Guard rails for "Call me" and inbound calls (which share the counts):
+    // drills a number a day, and drills a day in total (about $0.60 each).
     "ALLOWED_DIAL_PREFIXES": "+1,+44",
     "CALLS_PER_NUMBER_PER_DAY": "3",
-    "CALLS_PER_DAY": "50",
+    "CALLS_PER_DAY": "25",
+    "WRONG_CODES_PER_DAY": "10",
     "ALLOWED_ORIGINS": "https://renowned-antiquewhite-penguin-76.hostingersite.com",
     "VALIDATE_TWILIO_SIGNATURES": "true"
   }
