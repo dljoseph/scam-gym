@@ -26,7 +26,7 @@ A phone line where people practise spotting scam calls. Julie, an AI scam caller
 - **What Julie or Sam says or does:** edit the Markdown in `agent/`, never strings in `server/src/`. Keep the `## ` section headings, since the server looks sections up by name; the placeholders each file can use are listed at its top.
 - **A new drill:** a new folder in `agent/skills/` (copy one of the drill skills and keep its headings), its story details in `server/src/locale.ts`, then add it to `server/src/agent.ts` and the tests.
 - **A new tool:** a file in `agent/tools/` with "Description" and "Input schema" sections, its name in the `tools:` line of the character's identity file, and the code that carries it out in `server/src/drill.ts`.
-- **Lessons:** when a drill or debrief is improved from experience, add a dated line to that skill's "Lessons" section saying what was learned and what changed.
+- **Lessons:** the server keeps a short playbook per drill that it updates after every call (`agent/skills/learn-from-a-drill/SKILL.md`). To make a lesson permanent, run `npm run lessons:pull` in `server/`, keep the lines that are general and safe, and add them to that skill's "Lessons" section as `- YYYY-MM-DD, for Julie: ...` or `- YYYY-MM-DD, for Sam: ...`. Other dated lines there record what was learned and what changed.
 
 ## Rules that are never broken
 

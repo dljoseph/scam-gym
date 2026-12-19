@@ -9,6 +9,7 @@ export interface Env {
   SCORECARDS: DurableObjectNamespace;
   CALL_WATCH: DurableObjectNamespace;
   CALLER_MEMORY: DurableObjectNamespace;
+  LESSONS: DurableObjectNamespace;
 
   // Secrets
   ANTHROPIC_API_KEY: string;
@@ -54,6 +55,8 @@ export interface Env {
   VALIDATE_TWILIO_SIGNATURES?: string;
   /** Days a caller's memory is kept after their latest drill. */
   MEMORY_DAYS?: string;
+  /** "on" lets each drill's playbook learn from every call (lessons.ts). */
+  LEARNING?: string;
   /** Twilio Conversation Memory store (mem_store_...). Unset = only Scam Gym's own store is used. */
   TWILIO_MEMORY_STORE_ID?: string;
 

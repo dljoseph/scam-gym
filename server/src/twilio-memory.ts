@@ -14,8 +14,8 @@
 // is used on the next call.
 //
 // The store needs the "Contact" trait group with "phone" as an identifier,
-// and a "ScamGym" trait group with three traits: drills (string), lastCallAt
-// (integer) and calls (integer). server/README.md ("Caller memory") says how
+// and a "ScamGym" trait group with three traits: drills (String), lastCallAt
+// (Number) and calls (Number). server/README.md ("Caller memory") says how
 // to set it up.
 
 import { cleanMemory, type CallerMemory, type MemoryBackend } from "./memory";

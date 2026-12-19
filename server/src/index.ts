@@ -9,6 +9,7 @@
 //   GET  /watch   The drill's live progress for the page that placed the call.
 //   POST /call-events  Twilio's call status callbacks (ringing, no answer...).
 //   POST /test-sms  Texts a number one fixed message, to check texts arrive.
+//   POST /lessons What each drill's playbook has learned so far (needs the access code).
 //   GET  /s/:id   A caller's scorecard page (private link from the end-of-call text).
 //   GET  /health  Liveness check.
 
@@ -16,7 +17,10 @@ import { settings, voiceFor, type Env } from "./env";
 import { checkAccessCode, visitorKey } from "./gate";
 import type { CallLimiter } from "./limiter";
 import { isDiallable } from "./dial";
-import { isScamType, localeFor, pickScenario } from "./locale";
+import { isScamType, localeFor, pickScenario, SCAM_TYPES } from "./locale";
+import { DRILL_SKILLS } from "./agent";
+import { reviewedLessons } from "./lessons";
+import { durableObjectLessons } from "./lessons-store";
 import { scamScript } from "./scams";
 import { WELCOME_GREETING } from "./prompts";
 import { isScorecardId, renderMissingPage, renderScorecardPage } from "./scorecard";
@@ -40,6 +44,7 @@ export { CallLimiter } from "./limiter";
 export { ScorecardStore } from "./scorecard-store";
 export { CallWatch } from "./call-watch";
 export { CallerMemoryStore } from "./memory-store";
+export { LessonsStore } from "./lessons-store";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -64,6 +69,9 @@ export default {
           return request.method === "GET" ? await handleWatch(request, env) : methodNotAllowed();
         case "/call-events":
           return request.method === "POST" ? await handleCallEvents(request, env) : methodNotAllowed();
+        case "/lessons":
+          if (request.method === "OPTIONS") return corsPreflight(request, env);
+          return request.method === "POST" ? await handleLessons(request, env) : methodNotAllowed();
         case "/test-sms":
           if (request.method === "OPTIONS") return corsPreflight(request, env);
           return request.method === "POST" ? await handleTestSms(request, env) : methodNotAllowed();
@@ -280,6 +288,24 @@ async function handleUnlock(request: Request, env: Env): Promise<Response> {
     200,
     cors,
   );
+}
+
+/** What Julie and Sam have learned so far, drill by drill: recent lessons and reviewed ones. */
+async function handleLessons(request: Request, env: Env): Promise<Response> {
+  const cors = corsHeaders(request, env);
+  const body = await readBody(request);
+  const shut = await gate(request, env, body.code, cors);
+  if (shut) return shut;
+  const store = env.LESSONS ? durableObjectLessons(env) : undefined;
+  const drills: Record<string, unknown> = {};
+  for (const scam of SCAM_TYPES) {
+    const playbook = store ? await store.read(scam).catch(() => undefined) : undefined;
+    drills[scam] = {
+      recent: playbook ?? { julie: [], sam: [], drills: 0, updatedAt: 0 },
+      reviewed: { julie: reviewedLessons(DRILL_SKILLS[scam], "Julie"), sam: reviewedLessons(DRILL_SKILLS[scam], "Sam") },
+    };
+  }
+  return json({ ok: true, learning: env.LEARNING === "on", drills }, 200, { ...cors, "cache-control": "no-store" });
 }
 
 async function handleCallMe(request: Request, env: Env): Promise<Response> {

@@ -12,6 +12,7 @@ import parcelMd from "../../agent/skills/parcel-fee-call/SKILL.md";
 import techMd from "../../agent/skills/tech-support-call/SKILL.md";
 import debriefMd from "../../agent/skills/debrief/SKILL.md";
 import reviewMd from "../../agent/skills/scorecard-review/SKILL.md";
+import learnMd from "../../agent/skills/learn-from-a-drill/SKILL.md";
 import sendCodeMd from "../../agent/tools/send_security_code.md";
 import endDrillMd from "../../agent/tools/end_drill.md";
 import sendScorecardMd from "../../agent/tools/send_scorecard.md";
@@ -34,6 +35,7 @@ export const AGENT_SOURCES: Record<string, string> = {
   "skills/tech-support-call/SKILL.md": techMd,
   "skills/debrief/SKILL.md": debriefMd,
   "skills/scorecard-review/SKILL.md": reviewMd,
+  "skills/learn-from-a-drill/SKILL.md": learnMd,
   "tools/send_security_code.md": sendCodeMd,
   "tools/end_drill.md": endDrillMd,
   "tools/send_scorecard.md": sendScorecardMd,

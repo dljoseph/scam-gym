@@ -3,6 +3,7 @@ import { Drill, type DrillState } from "../../src/drill";
 import type { Settings } from "../../src/env";
 import type { ScorecardRecord } from "../../src/scorecard";
 import type { MemoryPort } from "../../src/memory";
+import type { LessonsPort } from "../../src/lessons";
 // @ts-expect-error plain JS helper
 import { mockClaudeFetch } from "./mock-claude.mjs";
 
@@ -40,6 +41,8 @@ export interface HarnessOptions {
   scorecards?: boolean;
   /** Remember callers between calls (default: off). */
   memory?: MemoryPort;
+  /** Each drill's playbook of lessons (default: off). */
+  lessons?: LessonsPort;
 }
 
 export interface Report {
@@ -90,6 +93,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
       log: (event, data) => logs.push({ event, data }),
       memory: options.memory,
       memoryDays: options.memory ? 90 : undefined,
+      lessons: options.lessons,
       report: async (callSid, update) => {
         reports.push({ callSid, update: { ...update } });
       },

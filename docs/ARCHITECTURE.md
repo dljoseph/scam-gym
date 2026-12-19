@@ -23,6 +23,8 @@ As built (December 2026), two details differ from the plan above: the server its
 
 There are three drills: the bank fraud team, a parcel delivery fee and fake tech support, each a skill in `agent/skills/` (the server fills in each call's details in `server/src/scams.ts`). Each has its own opening line, story, code text, coaching rule and scorecard story card, localised for +44 and +1 callers. All three end with "read me the code we just texted you", so the win or loss is always the server's code check, never the model's judgement. The "Call me" trigger can choose one (`POST /call` with `scam`: `bank`, `parcel` or `tech`), which reaches the WebSocket as a Conversation Relay `<Parameter>`; inbound calls get one at random.
 
+Two kinds of memory carry over between calls. **Caller memory** keeps how each returning caller's drills went (never what they said) in Twilio Conversation Memory and in a `CallerMemoryStore` Durable Object named by a keyed hash of the number, so the next drill is one they haven't done and Sam can compare; it is read while the welcome plays and deleted after 90 days or when the caller says "forget me" ([agent/memory](../agent/memory/README.md)). **Learning** keeps no caller at all: after each drill, a short structured review rewrites that drill's playbook of a few notes for Julie and Sam on how callers in general react, stored in a `LessonsStore` Durable Object and filtered by code so it can't teach Julie anything unsafe. Notes a person has reviewed are written into the skill files for good ([learn-from-a-drill](../agent/skills/learn-from-a-drill/SKILL.md)).
+
 ## Components
 
 | Component | Where it runs | Notes |

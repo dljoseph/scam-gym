@@ -14,6 +14,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { type Settings, voiceFor } from "./env";
 import { coachSystemPrompt, FALLBACK_LINE, handoverLine, SCAMMER_FILLERS, scammerSystemPrompt, type DrillOutcome } from "./prompts";
+import { learnFromDrill, lessonsForJulie, lessonsForSam, worthLearningFrom, type LessonsPort, type Playbook } from "./lessons";
 import { addDrill, drillMemoryFrom, notesForJulie, notesForSam, pickScamFor, type CallerMemory, type MemoryPort } from "./memory";
 import { toolsFor } from "./agent";
 import { isScamType, localeFor, pickScenario, type Locale, type Scenario } from "./locale";
@@ -64,6 +65,8 @@ export interface DrillState {
   memory?: CallerMemory;
   /** The caller asked to be forgotten: nothing about this call is remembered. */
   forgotten?: boolean;
+  /** The drill's recent lessons when the call started, so prompts stay the same all call. */
+  playbook?: Playbook;
 }
 
 export interface DrillStore {
@@ -97,6 +100,8 @@ export interface DrillDeps {
   memory?: MemoryPort;
   /** Days a caller's memory is kept, for Sam to tell them. */
   memoryDays?: number;
+  /** Optional: each drill's playbook of recent lessons (lessons.ts). Without it, nothing is learned. */
+  lessons?: LessonsPort;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +219,7 @@ export class Drill {
       analysis = await this.finishScorecard(s);
     }
     await this.rememberDrill(s, analysis);
+    await this.learnFrom(s, analysis);
     this.deps.log("drill.closed", {
       outcome: s.outcome,
       phase: s.phase,
@@ -299,6 +305,17 @@ export class Drill {
       ...pickScenario(locale, this.deps.random, isScamType(requested) ? requested : pickScamFor(memory, random)),
       when: timeOfYear(locale.region, new Date(startedAt)),
     };
+    // What earlier drills of this kind have taught Julie and Sam.
+    let playbook: Playbook | undefined;
+    if (this.deps.lessons) {
+      playbook = await Promise.race([
+        this.deps.lessons.read(scenario.type),
+        new Promise<undefined>((resolve) => setTimeout(resolve, 1000)),
+      ]).catch((err) => {
+        this.deps.log("lessons.read_failed", { error: String(err).slice(0, 200) });
+        return undefined;
+      });
+    }
     const opening = scamScript(locale, scenario).opening;
     const s: DrillState = {
       callSid: msg.callSid,
@@ -316,6 +333,7 @@ export class Drill {
       transcript: [],
       scorecardSent: false,
       ...(memory ? { memory } : {}),
+      ...(playbook ? { playbook } : {}),
     };
     this.state = s;
     this.switchVoice(s, "scammer");
@@ -430,11 +448,12 @@ export class Drill {
     const scenario = (s.scenario ??= pickScenario(locale, this.deps.random));
     const system =
       s.phase === "scam"
-        ? scammerSystemPrompt(locale, scenario, notesForJulie(s.memory, s.startedAt, locale.region))
+        ? scammerSystemPrompt(locale, scenario, notesForJulie(s.memory, s.startedAt, locale.region), lessonsForJulie(scenario.type, s.playbook))
         : // Frozen at the handover, so the system prompt (and its cache) stays the same all debrief.
           coachSystemPrompt(locale, scenario, s.outcome ?? "timed_out", s.coachTranscript ?? transcriptText(s), {
             returningCaller: notesForSam(s.memory, s.startedAt, locale.region),
             memoryDays: this.deps.memory && !s.forgotten ? this.deps.memoryDays : undefined,
+            learned: lessonsForSam(scenario.type, s.playbook),
           });
     const tools = s.phase === "scam" ? SCAM_TOOLS : this.deps.memory ? COACH_TOOLS : COACH_TOOLS_WITHOUT_MEMORY;
     const { effort, fillerAfterMs } = this.deps.settings;
@@ -794,6 +813,32 @@ export class Drill {
     }
     await this.sendScorecard(s, s.coachCard ?? fallback, `${script.ruleWritten} ${script.checkWritten}`);
     return analysis;
+  }
+
+  /** After the call: update the drill's playbook from this drill (lessons.ts). Never about this caller. */
+  private async learnFrom(s: DrillState, analysis: Analysis | undefined): Promise<void> {
+    const callerTurns = s.transcript.filter((l) => l.who === "caller").length;
+    if (!this.deps.lessons || !s.scenario || !worthLearningFrom(s.outcome, callerTurns)) return;
+    const scam = s.scenario.type;
+    try {
+      // Read again, so a drill that finished meanwhile isn't lost.
+      const current = (await this.deps.lessons.read(scam)) ?? s.playbook;
+      const updated = await learnFromDrill(this.deps.llm, this.deps.settings.scammerModel, {
+        scam,
+        current,
+        outcome: s.outcome!,
+        transcript: s.transcript
+          .filter((l) => l.who !== "coach")
+          .map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`)
+          .join("\n"),
+        moments: analysis?.moments ?? [],
+        now: this.deps.now(),
+      });
+      await this.deps.lessons.write(scam, updated);
+      this.deps.log("lessons.updated", { scam, drills: updated.drills, julie: updated.julie.length, sam: updated.sam.length });
+    } catch (err) {
+      this.deps.log("lessons.update_failed", { error: String(err).slice(0, 200) });
+    }
   }
 
   /** After the call: add this drill to what Scam Gym remembers, unless the caller asked us to forget them. */

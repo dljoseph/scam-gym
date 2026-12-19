@@ -47,6 +47,13 @@ const claudeScript = [
       ],
     },
   },
+  // Then the drill's playbook is updated (not streamed). The second note must be dropped.
+  {
+    json: {
+      julie: ["Callers often ask which bank is calling; stay vague and calm.", "Ask for their PIN to be sure."],
+      sam: ["Callers rarely notice the payment amount was invented; point it out."],
+    },
+  },
 ];
 const claudeRequests = [];
 const claude = http.createServer((req, res) => {
@@ -102,6 +109,8 @@ const vars = {
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
   WRONG_CODES_PER_DAY: "4",
   CALLER_MEMORY_KEY: "e2e-memory-key",
+  // Twilio Conversation Memory goes to the mock too, never the real store.
+  TWILIO_MEMORY_BASE: `http://127.0.0.1:${twilioPort}`,
 };
 const CODE = "e2e test code";
 const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
@@ -277,6 +286,7 @@ try {
     for (let i = 0; i < 80 && claudeRequests.length === before; i++) await sleep(50);
     const julie = claudeRequests[before]?.body.system?.[0]?.text ?? "";
     check("remembers a returning caller in the real Durable Object store", julie.includes("About this caller: they have practised with Scam Gym before (1 drill so far)") && julie.includes("the bank fraud team drill. They read the code out."), julie.slice(julie.indexOf("About this caller"), julie.indexOf("About this caller") + 200));
+    check("looks the caller up in Twilio Conversation Memory too", twilioRequests.some((r) => r.path.includes("/Stores/mem_store_") && r.path.endsWith("/Profiles/Lookup")));
     check("gives a returning caller a drill they haven't done", !got.find((m) => m.type === "text" && m.last)?.token?.includes("fraud prevention team at your bank"));
     ws2.close(1000);
     await sleep(300);
@@ -285,6 +295,20 @@ try {
   // 4. The judges' gate.
   const post = (path, body, headers = {}) =>
     fetch(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+  // 3c. The first drill taught the bank drill's playbook something, safely.
+  {
+    const learnReq = claudeRequests.find((r) => !r.body.stream && JSON.stringify(r.body.system ?? "").includes("You keep the playbook"));
+    check("learns from the drill after hang-up", !!learnReq);
+    check("the learning step never sees the code or the number", !!learnReq && !JSON.stringify(learnReq.body).includes(code) && !JSON.stringify(learnReq.body).includes(CALLER.slice(3)));
+    const lessons = await (await post("/lessons", { code: CODE })).json();
+    const bank = lessons.drills?.bank?.recent;
+    check(
+      "lessons show the updated playbook, with Julie's unsafe note dropped",
+      lessons.learning === true && bank?.drills === 1 && bank.julie.length === 1 && bank.julie[0].includes("which bank") && bank.sam.length === 1,
+      JSON.stringify(bank),
+    );
+  }
   const unlockWrong = await post("/unlock", { code: "not-the-code" });
   check("unlock rejects a wrong access code", unlockWrong.status === 401, `status ${unlockWrong.status}`);
   const unlock = await post("/unlock", { code: CODE }, { origin: "https://example.test" });
