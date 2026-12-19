@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 345" font-family="Inter, 'Segoe UI', system-ui, sans-serif" role="img" aria-labelledby="cost-title">
+  <title id="cost-title">Cost of one five-minute drill to a UK mobile: about 65 US cents, most of it Twilio Conversation Relay</title>
+  <rect width="1000" height="345" rx="18" fill="#f3f5fb"/>
+  <text x="314" y="55" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Twilio Conversation Relay</text>
+  <text x="314" y="72" text-anchor="end" fill="#4a5578" font-size="12">5 min × $0.07</text>
+  <path d="M330 40 H851.0 a4 4 0 0 1 4 4 V70 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
+  <text x="865.0" y="63" fill="#0b1530" font-size="15" font-weight="700">$0.35</text>
+  <text x="314" y="107" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Phone call to a UK mobile</text>
+  <text x="314" y="124" text-anchor="end" fill="#4a5578" font-size="12">5 min × $0.0305</text>
+  <path d="M330 92 H551.0 a4 4 0 0 1 4 4 V122 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
+  <text x="565.0" y="115" fill="#0b1530" font-size="15" font-weight="700">$0.15</text>
+  <text x="314" y="159" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Two texts from “ScamGym”</text>
+  <text x="314" y="176" text-anchor="end" fill="#4a5578" font-size="12">2 × $0.056</text>
+  <path d="M330 144 H491.0 a4 4 0 0 1 4 4 V174 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
+  <text x="505.0" y="167" fill="#0b1530" font-size="15" font-weight="700">$0.11</text>
+  <text x="314" y="211" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Claude: Sophie, coach, scorecard</text>
+  <text x="314" y="228" text-anchor="end" fill="#4a5578" font-size="12">estimate</text>
+  <path d="M330 196 H386.0 a4 4 0 0 1 4 4 V226 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
+  <text x="400.0" y="219" fill="#0b1530" font-size="15" font-weight="700">$0.04</text>
+  <text x="314" y="263" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Cloudflare Workers</text>
+  <text x="314" y="280" text-anchor="end" fill="#4a5578" font-size="12">free plan</text>
+  <text x="340" y="271" fill="#0b7d6c" font-size="15" font-weight="700">$0.00</text>
+  <line x1="330" y1="30" x2="330" y2="292" stroke="#4a5578" stroke-width="1.5"/>
+  <line x1="40" y1="306" x2="960" y2="306" stroke="#dfe4f0" stroke-width="1.5"/>
+  <text x="314" y="334" text-anchor="end" fill="#0b1530" font-size="15" font-weight="800">Total per drill</text>
+  <text x="340" y="334" fill="#c8102e" font-size="17" font-weight="800">about $0.65 (roughly 50p)</text>
+</svg>

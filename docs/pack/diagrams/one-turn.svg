@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" font-family="Inter, 'Segoe UI', system-ui, sans-serif" role="img" aria-labelledby="turn-title">
+  <title id="turn-title">One turn of conversation: you speak, Twilio listens, the server asks Claude, Claude streams a reply, Twilio speaks it</title>
+  <defs><marker id="turn-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c9d1e6"/></marker></defs>
+  <rect width="1000" height="300" rx="18" fill="#0b1530"/>
+  <rect x="26.0" y="30" width="172" height="128" rx="12" fill="#121f45" stroke="#2de2c4" stroke-width="2"/>
+  <text x="112.0" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">You speak</text>
+  <text x="112.0" y="86" text-anchor="middle" fill="#c9d1e6" font-size="12.5">“Which bank did</text>
+  <text x="112.0" y="105" text-anchor="middle" fill="#c9d1e6" font-size="12.5">you say you're</text>
+  <text x="112.0" y="124" text-anchor="middle" fill="#c9d1e6" font-size="12.5">from?”</text>
+  <line x1="201.0" y1="94" x2="217.0" y2="94" stroke="#c9d1e6" stroke-width="2.5" marker-end="url(#turn-a)"/>
+  <rect x="220.0" y="30" width="172" height="128" rx="12" fill="#121f45" stroke="#f22f46" stroke-width="2"/>
+  <text x="306.0" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Twilio listens</text>
+  <text x="306.0" y="86" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Turns speech into</text>
+  <text x="306.0" y="105" text-anchor="middle" fill="#c9d1e6" font-size="12.5">text and spots when</text>
+  <text x="306.0" y="124" text-anchor="middle" fill="#c9d1e6" font-size="12.5">you've finished</text>
+  <line x1="395.0" y1="94" x2="411.0" y2="94" stroke="#c9d1e6" stroke-width="2.5" marker-end="url(#turn-a)"/>
+  <rect x="414.0" y="30" width="172" height="128" rx="12" fill="#121f45" stroke="#2de2c4" stroke-width="2"/>
+  <text x="500.0" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Scam Gym server</text>
+  <text x="500.0" y="86" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Adds your words to</text>
+  <text x="500.0" y="105" text-anchor="middle" fill="#c9d1e6" font-size="12.5">the call's history</text>
+  <text x="500.0" y="124" text-anchor="middle" fill="#c9d1e6" font-size="12.5">and asks Claude</text>
+  <line x1="589.0" y1="94" x2="605.0" y2="94" stroke="#c9d1e6" stroke-width="2.5" marker-end="url(#turn-a)"/>
+  <rect x="608.0" y="30" width="172" height="128" rx="12" fill="#121f45" stroke="#ffc24b" stroke-width="2"/>
+  <text x="694.0" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Claude replies</text>
+  <text x="694.0" y="86" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Streams its answer</text>
+  <text x="694.0" y="105" text-anchor="middle" fill="#c9d1e6" font-size="12.5">word by word: first</text>
+  <text x="694.0" y="124" text-anchor="middle" fill="#c9d1e6" font-size="12.5">words in ~0.5 s</text>
+  <line x1="783.0" y1="94" x2="799.0" y2="94" stroke="#c9d1e6" stroke-width="2.5" marker-end="url(#turn-a)"/>
+  <rect x="802.0" y="30" width="172" height="128" rx="12" fill="#121f45" stroke="#f22f46" stroke-width="2"/>
+  <text x="888.0" y="60" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Twilio speaks</text>
+  <text x="888.0" y="86" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Starts Sophie's voice</text>
+  <text x="888.0" y="105" text-anchor="middle" fill="#c9d1e6" font-size="12.5">on the first words,</text>
+  <text x="888.0" y="124" text-anchor="middle" fill="#c9d1e6" font-size="12.5">not the last</text>
+  <path d="M888.0 160 V186 H112.0 V162" fill="none" stroke="#c9d1e6" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#turn-a)"/>
+  <text x="500" y="180" text-anchor="middle" fill="#a9b3cc" font-size="12">You hear Sophie, and the next turn begins</text>
+  <rect x="26.0" y="206" width="468.0" height="78" rx="12" fill="#121f45"/>
+  <rect x="26.0" y="206" width="5" height="78" rx="2.5" fill="#ffc24b"/>
+  <text x="46.0" y="232" fill="#fff" font-size="13" font-weight="700">If Claude hasn't started after 1 second,</text>
+  <text x="46.0" y="252" fill="#c9d1e6" font-size="13" font-weight="400">Sophie says “Okay.” or “Right.” first, like a real</text>
+  <text x="46.0" y="272" fill="#c9d1e6" font-size="13" font-weight="400">call-centre agent, so the line never goes quiet.</text>
+  <rect x="506.0" y="206" width="468.0" height="78" rx="12" fill="#121f45"/>
+  <rect x="506.0" y="206" width="5" height="78" rx="2.5" fill="#f22f46"/>
+  <text x="526.0" y="232" fill="#fff" font-size="13" font-weight="700">Talk over her and she stops mid-sentence.</text>
+  <text x="526.0" y="252" fill="#c9d1e6" font-size="13" font-weight="400">Twilio cuts the audio, and the server tells</text>
+  <text x="526.0" y="272" fill="#c9d1e6" font-size="13" font-weight="400">Claude exactly how much of the reply you heard.</text>
+</svg>
