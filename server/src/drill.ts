@@ -184,6 +184,8 @@ export class Drill {
   private abortController?: AbortController;
   /** When the caller will have heard everything sent so far (an estimate, ms since epoch). */
   private speechEndsAt = 0;
+  /** How fast the current voice speaks, in characters a second. */
+  private charsPerSecond = SPOKEN_CHARS_PER_SECOND;
   private activeTurn?: Promise<void>;
   private lastFiller?: string;
 
@@ -280,7 +282,7 @@ export class Drill {
       // Text reaches Twilio far faster than it is spoken: keep a running
       // estimate of when the caller will have heard everything sent so far.
       const now = this.deps.now();
-      this.speechEndsAt = Math.max(this.speechEndsAt, now + TTS_START_MS) + (token.length / SPOKEN_CHARS_PER_SECOND) * 1000;
+      this.speechEndsAt = Math.max(this.speechEndsAt, now + TTS_START_MS) + (token.length / this.charsPerSecond) * 1000;
     }
   }
 
@@ -309,8 +311,15 @@ export class Drill {
   private switchVoice(s: DrillState, role: "scammer" | "coach"): void {
     const { region, language } = localeFor(s.callerNumber, s.region);
     const voice = voiceFor(this.deps.settings, region, role);
+    this.charsPerSecond = SPOKEN_CHARS_PER_SECOND * voiceSpeed(voice);
     // Dynamic Configuration: takes effect from the next text we send.
     this.send({ type: "config", language: { code: language, voice } });
+  }
+
+  /** How long to wait before hanging up, so the goodbye just finishes first. */
+  private hangupDelayMs(): number {
+    const left = Math.max(0, this.speechEndsAt - this.deps.now());
+    return Math.min(Math.round(left) + HANGUP_TAIL_MS, MAX_HANGUP_DELAY_MS);
   }
 
   private elapsed(s: DrillState): number {
@@ -434,6 +443,12 @@ export class Drill {
     if (!s) return;
     this.cancelTurn();
     this.speechEndsAt = 0; // Twilio stops speaking when the caller talks over it
+    if (s.phase === "done") {
+      // They talked over the goodbye ("Bye!"), which stops it: hang up now.
+      this.deps.log("caller.interrupt", { heardChars: (msg.utteranceUntilInterrupt ?? "").trim().length, phase: "done" });
+      await this.deps.scheduleHangup(this.hangupDelayMs());
+      return;
+    }
     const heard = (msg.utteranceUntilInterrupt ?? "").trim();
     // Keep the history append-only: note what was actually heard and send it
     // with the caller's next turn, rather than editing earlier messages.
@@ -491,6 +506,9 @@ export class Drill {
    */
   private async runTurn(s: DrillState, turnId: number): Promise<void> {
     const who = s.phase === "scam" ? "scammer" : "coach";
+    // After a restart the voice was chosen earlier: match its pace again.
+    this.charsPerSecond =
+      SPOKEN_CHARS_PER_SECOND * voiceSpeed(voiceFor(this.deps.settings, localeFor(s.callerNumber, s.region).region, who));
     const locale = localeFor(s.callerNumber, s.region);
     const scenario = (s.scenario ??= pickScenario(locale, this.deps.random));
     const system =
@@ -643,7 +661,11 @@ export class Drill {
           finished = true;
           s.phase = "done";
           await this.deps.store.save(s);
-          await this.deps.scheduleHangup(speechDurationMs(spoken));
+          // The goodbye started playing while it streamed: hang up as soon
+          // as it should have finished, not a whole goodbye after the stream.
+          const delayMs = this.hangupDelayMs();
+          this.deps.log("call.goodbye", { chars: spoken.length, totalMs: this.deps.now() - startedAt, hangupInMs: delayMs });
+          await this.deps.scheduleHangup(delayMs);
           return;
         }
       }
@@ -767,8 +789,8 @@ export class Drill {
         await this.deps.store.save(s);
         return {
           result: s.browser
-            ? "Scorecard saved. Tell them a link to it will appear on the Scam Gym page as soon as they hang up, showing their call and the red flags."
-            : "Scorecard saved. Tell them it will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags.",
+            ? "Scorecard saved. In one short sentence, tell them a link to it will appear on the Scam Gym page as soon as the call ends, then say goodbye and use end_call."
+            : "Scorecard saved. In one short sentence, tell them it will arrive by text as soon as the call ends, then say goodbye and use end_call.",
         };
       }
       case "forget_me": {
@@ -991,14 +1013,26 @@ export function transcriptText(s: DrillState): string {
   return s.transcript.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`).join("\n");
 }
 
-/** Rough time for TTS to say the text, so we don't hang up mid-goodbye. */
-/** Roughly how fast the voices speak, in characters a second. */
-const SPOKEN_CHARS_PER_SECOND = 14;
+/**
+ * Roughly how fast a voice at speed 1.0 speaks, in characters a second,
+ * pauses included. Sam's goodbye on a live call (19 Dec) came out at about
+ * 16 to 18; Julie's voice at speed 0.9 is then about 14.4.
+ */
+const SPOKEN_CHARS_PER_SECOND = 16;
+/** How long to wait after the estimated end of the goodbye before hanging up. */
+export const HANGUP_TAIL_MS = 600;
+/** The longest wait for a goodbye to finish, in case the estimate runs away. */
+export const MAX_HANGUP_DELAY_MS = 30_000;
 /** Roughly how long text-to-speech takes to start speaking new text. */
 const TTS_START_MS = 400;
 /** Roughly how long a text takes to reach a phone. */
 const SMS_LEAD_MS = 1500;
 
-export function speechDurationMs(text: string): number {
-  return 1500 + Math.round((text.length / SPOKEN_CHARS_PER_SECOND) * 1000);
+/**
+ * The speed in an ElevenLabs voice setting ("ID-model-speed_stability_similarity"),
+ * or 1 for a voice without one.
+ */
+export function voiceSpeed(voice: string): number {
+  const speed = Number(voice.split("-")[2]?.split("_")[0]);
+  return Number.isFinite(speed) && speed >= 0.7 && speed <= 1.2 ? speed : 1;
 }

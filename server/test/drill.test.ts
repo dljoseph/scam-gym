@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelOptions } from "../src/drill";
+import { HANGUP_TAIL_MS, modelOptions, voiceSpeed } from "../src/drill";
 import { COACH_HANDOVER_LINES, SCAMMER_OPENING_LINE } from "../src/prompts";
 import { LOCALES, pickScenario } from "../src/locale";
 import { createHarness } from "./helpers/harness";
@@ -377,6 +377,68 @@ describe("coach phase", () => {
     expect(h.sms[0].body).toContain("Red flags: urgency; code request");
     expect(h.hangups).toHaveLength(1);
     expect(h.hangups[0]).toBeGreaterThan(1500);
+  });
+
+  // Darren, 19 Dec: "the call keeps on running for about 7 or 8 seconds" after
+  // Sam's goodbye. The wait used to start once the goodbye had streamed, so it
+  // counted the whole goodbye again.
+  const coachDone = (goodbye: string) => [
+    { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+    { text: ["Great job."] },
+    { text: ["Saving it now."], tools: [{ name: "send_scorecard", input: { headline: "You won", red_flags: ["urgency"], tip: "Hang up." } }] },
+    { text: [goodbye], tools: [{ name: "end_call" }] },
+  ];
+  const GOODBYE =
+    "Your scorecard link will appear on the page as soon as we hang up. Thanks for practising with me today, you did really well. Take care, and goodbye for now!";
+
+  it("hangs up just after the goodbye has played, at the coach voice's pace", async () => {
+    const h = createHarness(coachDone(GOODBYE), { coachVoice: "Fahco4VZzobUeiPqni1S-flash_v2_5-1.0_0.5_0.8" });
+    await h.setup();
+    await h.say("No thanks, I'll call my bank.");
+    await h.say("Thanks, that's all.");
+    expect(h.hangups).toHaveLength(1);
+    // Everything Sam said this turn, at 16 characters a second, plus the
+    // moment text-to-speech takes to start and a short tail.
+    const said = "Saving it now.".length + GOODBYE.length;
+    const expected = 400 + (said / 16) * 1000 + HANGUP_TAIL_MS;
+    expect(h.hangups[0]).toBeGreaterThan(expected - 300);
+    expect(h.hangups[0]).toBeLessThanOrEqual(expected + 50);
+    expect(h.logs.find((l) => l.event === "call.goodbye")?.data).toMatchObject({ hangupInMs: h.hangups[0] });
+  });
+
+  it("waits longer for a slower voice", async () => {
+    const fast = createHarness(coachDone(GOODBYE), { coachVoice: "id-flash_v2_5-1.0_0.5_0.8" });
+    const slow = createHarness(coachDone(GOODBYE), { coachVoice: "id-flash_v2_5-0.8_0.5_0.8" });
+    for (const h of [fast, slow]) {
+      await h.setup();
+      await h.say("No thanks, I'll call my bank.");
+      await h.say("Thanks, that's all.");
+    }
+    expect(slow.hangups[0]).toBeGreaterThan(fast.hangups[0] + 1500);
+  });
+
+  it("hangs up at once if the caller talks over the goodbye", async () => {
+    const h = createHarness(coachDone(GOODBYE));
+    await h.setup();
+    await h.say("No thanks, I'll call my bank.");
+    await h.say("Thanks, that's all.");
+    expect(h.hangups).toHaveLength(1);
+    await h.drill.handle(JSON.stringify({ type: "interrupt", utteranceUntilInterrupt: "Your scorecard", durationUntilInterruptMs: 900 }));
+    expect(h.hangups).toHaveLength(2);
+    expect(h.hangups[1]).toBe(HANGUP_TAIL_MS);
+  });
+});
+
+describe("voiceSpeed", () => {
+  it("reads the speed from an ElevenLabs voice setting", () => {
+    expect(voiceSpeed("ZF6FPAbjXT4488VcRRnw-flash_v2_5-0.9_0.4_0.8")).toBe(0.9);
+    expect(voiceSpeed("Fahco4VZzobUeiPqni1S-flash_v2_5-1.0_0.5_0.8")).toBe(1);
+  });
+
+  it("assumes normal speed for any other voice", () => {
+    expect(voiceSpeed("coach-voice")).toBe(1);
+    expect(voiceSpeed("en-GB-Neural2-A")).toBe(1);
+    expect(voiceSpeed("ZF6FPAbjXT4488VcRRnw-eleven_v3")).toBe(1);
   });
 });
 
