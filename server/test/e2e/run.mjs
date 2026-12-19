@@ -109,6 +109,8 @@ const vars = {
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
   WRONG_CODES_PER_DAY: "4",
   CALLER_MEMORY_KEY: "e2e-memory-key",
+  // Twilio Conversation Memory goes to the mock too, never the real store.
+  TWILIO_MEMORY_BASE: `http://127.0.0.1:${twilioPort}`,
 };
 const CODE = "e2e test code";
 const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
@@ -284,6 +286,7 @@ try {
     for (let i = 0; i < 80 && claudeRequests.length === before; i++) await sleep(50);
     const julie = claudeRequests[before]?.body.system?.[0]?.text ?? "";
     check("remembers a returning caller in the real Durable Object store", julie.includes("About this caller: they have practised with Scam Gym before (1 drill so far)") && julie.includes("the bank fraud team drill. They read the code out."), julie.slice(julie.indexOf("About this caller"), julie.indexOf("About this caller") + 200));
+    check("looks the caller up in Twilio Conversation Memory too", twilioRequests.some((r) => r.path.includes("/Stores/mem_store_") && r.path.endsWith("/Profiles/Lookup")));
     check("gives a returning caller a drill they haven't done", !got.find((m) => m.type === "text" && m.last)?.token?.includes("fraud prevention team at your bank"));
     ws2.close(1000);
     await sleep(300);
