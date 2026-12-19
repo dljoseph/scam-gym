@@ -46,11 +46,11 @@
     // alphanumeric sender "ScamGym", used to text
     // UK (and other non-US) numbers. Not a secret.
     "TWILIO_MESSAGING_SERVICE_SID": "MGec6efe6367c4adcbbb4308f48d82d5d7",
-    // TwiML App (AP...) for drills taken in the browser with the Voice
+    // TwiML App ("Scam Gym browser drills", in the Scam Gym subaccount) for drills taken in the browser with the Voice
     // JavaScript SDK; its Voice URL is /twiml. Browser drills are off while
     // this is empty or the TWILIO_API_KEY_SID / TWILIO_API_KEY_SECRET secrets
     // aren't set. Not a secret.
-    "TWILIO_TWIML_APP_SID": "",
+    "TWILIO_TWIML_APP_SID": "AP2d6181b1203a300ee5a47a220eea09a9",
     // Coach model; the scammer uses a faster model so her replies start sooner.
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "SCAMMER_MODEL": "claude-haiku-5-5",
