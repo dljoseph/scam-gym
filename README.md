@@ -56,6 +56,14 @@ npm run dev                      # local server on http://localhost:8787
 
 The call server, its tests and deployment steps are described in [server/README.md](server/README.md).
 
+## Documentation
+
+The [documentation pack](docs/pack/README.md) explains Scam Gym in plain English, with branded PDFs: how it works, why we built it this way, safety and ethics, a judges' testing guide and running costs. The technical design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Credits
+
+Built by Darren ([@dljoseph](https://github.com/dljoseph)). Tools used to build the project: [Claude Code](https://claude.com/claude-code) for coding and documentation, and ChatGPT for the cover image. The call server began as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/cr-anthropic-demo](https://github.com/pkamp3/cr-anthropic-demo), MIT licence).
+
 ## Licence
 
 [MIT](LICENSE)

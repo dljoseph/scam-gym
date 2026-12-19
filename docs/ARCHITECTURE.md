@@ -4,6 +4,8 @@
 
 > Planned design, December 2026. This document will be updated as the build lands.
 
+> For a plain-English version with diagrams, see the [documentation pack](pack/README.md).
+
 ## The shape of a drill
 
 A drill is a single phone call with two characters on it: a scam caller, then a coach. Twilio Conversation Relay owns all the audio (speech-to-text, text-to-speech and turn-taking), so our server only ever exchanges text with Twilio and with Claude.

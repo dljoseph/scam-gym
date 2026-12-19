@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" font-family="Inter, 'Segoe UI', system-ui, sans-serif" role="img" aria-labelledby="parts-title">
+  <title id="parts-title">The parts of Scam Gym: your phone, Twilio, the Scam Gym server on Cloudflare, and Claude</title>
+  <defs>
+    <marker id="parts-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c9d1e6"/></marker>
+    <marker id="parts-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2de2c4"/></marker>
+    <marker id="parts-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f22f46"/></marker>
+    <marker id="parts-y" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ffc24b"/></marker>
+  </defs>
+  <rect width="1000" height="580" rx="18" fill="#0b1530"/>
+
+  <!-- Phone -->
+  <rect x="22" y="120" width="150" height="330" rx="16" fill="#121f45" stroke="#2de2c4" stroke-width="2"/>
+  <rect x="72" y="150" width="50" height="86" rx="9" fill="none" stroke="#e9edf7" stroke-width="2.5"/>
+  <line x1="88" y1="228" x2="106" y2="228" stroke="#e9edf7" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="97" y="270" text-anchor="middle" fill="#fff" font-size="19" font-weight="700">Your phone</text>
+  <text x="97" y="296" text-anchor="middle" fill="#a9b3cc" font-size="13">Any phone, anywhere</text>
+  <text x="97" y="314" text-anchor="middle" fill="#a9b3cc" font-size="13">in the UK or US.</text>
+  <text x="97" y="344" text-anchor="middle" fill="#a9b3cc" font-size="13">Nothing to install,</text>
+  <text x="97" y="362" text-anchor="middle" fill="#a9b3cc" font-size="13">no app, no login.</text>
+
+  <!-- Twilio group -->
+  <rect x="222" y="40" width="262" height="420" rx="16" fill="#1a1633" stroke="#f22f46" stroke-width="2"/>
+  <text x="353" y="72" text-anchor="middle" fill="#f22f46" font-size="20" font-weight="800">Twilio</text>
+  <rect x="240" y="88" width="226" height="84" rx="11" fill="#2a1d3c"/>
+  <text x="353" y="116" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Phone line</text>
+  <text x="353" y="138" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Programmable Voice: the number</text>
+  <text x="353" y="156" text-anchor="middle" fill="#c9d1e6" font-size="12.5">you ring, or that rings you</text>
+  <rect x="240" y="186" width="226" height="140" rx="11" fill="#2a1d3c" stroke="#f22f46" stroke-opacity=".55"/>
+  <text x="353" y="214" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Conversation Relay</text>
+  <text x="353" y="236" text-anchor="middle" fill="#c9d1e6" font-size="12.5">The ears and the voice:</text>
+  <text x="353" y="256" text-anchor="middle" fill="#c9d1e6" font-size="12.5">speech to text, text to speech,</text>
+  <text x="353" y="276" text-anchor="middle" fill="#c9d1e6" font-size="12.5">knowing when you've finished,</text>
+  <text x="353" y="296" text-anchor="middle" fill="#c9d1e6" font-size="12.5">and stopping when you interrupt</text>
+  <rect x="240" y="340" width="226" height="100" rx="11" fill="#2a1d3c"/>
+  <text x="353" y="368" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Messaging</text>
+  <text x="353" y="390" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Texts the practice code and</text>
+  <text x="353" y="410" text-anchor="middle" fill="#c9d1e6" font-size="12.5">the scorecard link, from</text>
+  <text x="353" y="430" text-anchor="middle" fill="#c9d1e6" font-size="12.5">"ScamGym" in the UK</text>
+  <line x1="353" y1="172" x2="353" y2="184" stroke="#c9d1e6" stroke-width="2"/>
+
+  <!-- Cloudflare group -->
+  <rect x="534" y="40" width="252" height="420" rx="16" fill="#121f45" stroke="#2de2c4" stroke-width="2"/>
+  <text x="660" y="68" text-anchor="middle" fill="#2de2c4" font-size="20" font-weight="800">Scam Gym server</text>
+  <text x="660" y="88" text-anchor="middle" fill="#a9b3cc" font-size="12.5">Cloudflare Workers, free plan</text>
+  <rect x="552" y="102" width="216" height="200" rx="11" fill="#18285a" stroke="#2de2c4" stroke-opacity=".5"/>
+  <text x="660" y="130" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">A "room" for each call</text>
+  <text x="660" y="150" text-anchor="middle" fill="#a9b3cc" font-size="12">(a Durable Object)</text>
+  <text x="660" y="178" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Runs the drill: Julie,</text>
+  <text x="660" y="198" text-anchor="middle" fill="#c9d1e6" font-size="12.5">the code check, the coach</text>
+  <text x="660" y="226" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Decides who won, itself,</text>
+  <text x="660" y="246" text-anchor="middle" fill="#c9d1e6" font-size="12.5">not the AI</text>
+  <text x="660" y="274" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Forgets the call at hang-up</text>
+  <rect x="552" y="318" width="104" height="124" rx="11" fill="#18285a"/>
+  <text x="604" y="346" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Scorecards</text>
+  <text x="604" y="368" text-anchor="middle" fill="#c9d1e6" font-size="12">Private page,</text>
+  <text x="604" y="386" text-anchor="middle" fill="#c9d1e6" font-size="12">numbers hidden,</text>
+  <text x="604" y="404" text-anchor="middle" fill="#c9d1e6" font-size="12">deletes itself</text>
+  <text x="604" y="422" text-anchor="middle" fill="#c9d1e6" font-size="12">after 30 days</text>
+  <rect x="664" y="318" width="104" height="124" rx="11" fill="#18285a"/>
+  <text x="716" y="346" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Call limiter</text>
+  <text x="716" y="368" text-anchor="middle" fill="#c9d1e6" font-size="12">A few calls per</text>
+  <text x="716" y="386" text-anchor="middle" fill="#c9d1e6" font-size="12">number per day,</text>
+  <text x="716" y="404" text-anchor="middle" fill="#c9d1e6" font-size="12">and a daily cap</text>
+  <text x="716" y="422" text-anchor="middle" fill="#c9d1e6" font-size="12">overall</text>
+  <line x1="604" y1="302" x2="604" y2="316" stroke="#c9d1e6" stroke-width="2" marker-end="url(#parts-a)"/>
+
+  <!-- Claude -->
+  <text x="910" y="112" text-anchor="middle" fill="#ffc24b" font-size="12.5" font-weight="700" letter-spacing="1">ANTHROPIC</text>
+  <rect x="838" y="124" width="144" height="220" rx="16" fill="#2b2412" stroke="#ffc24b" stroke-width="2"/>
+  <text x="910" y="156" text-anchor="middle" fill="#fff" font-size="19" font-weight="800">Claude</text>
+  <text x="910" y="176" text-anchor="middle" fill="#e3d3a8" font-size="12">writes every word</text>
+  <rect x="852" y="190" width="116" height="66" rx="10" fill="#3a3016"/>
+  <text x="910" y="214" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">Haiku 5.5</text>
+  <text x="910" y="233" text-anchor="middle" fill="#e3d3a8" font-size="11.5">plays Julie:</text>
+  <text x="910" y="248" text-anchor="middle" fill="#e3d3a8" font-size="11.5">fastest replies</text>
+  <rect x="852" y="264" width="116" height="66" rx="10" fill="#3a3016"/>
+  <text x="910" y="288" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">Sonnet 5.5</text>
+  <text x="910" y="307" text-anchor="middle" fill="#e3d3a8" font-size="11.5">plays the coach:</text>
+  <text x="910" y="322" text-anchor="middle" fill="#e3d3a8" font-size="11.5">careful debrief</text>
+
+  <!-- Arrows -->
+  <line x1="174" y1="200" x2="236" y2="140" stroke="#c9d1e6" stroke-width="2.5" marker-start="url(#parts-a)" marker-end="url(#parts-a)"/>
+  <text x="200" y="152" text-anchor="middle" fill="#c9d1e6" font-size="12" transform="rotate(-44 200 152)">the call</text>
+  <line x1="238" y1="392" x2="176" y2="330" stroke="#f22f46" stroke-width="2.5" marker-end="url(#parts-r)"/>
+  <text x="212" y="346" text-anchor="middle" fill="#f22f46" font-size="12" font-weight="600" transform="rotate(45 212 346)">texts</text>
+  <line x1="470" y1="244" x2="548" y2="210" stroke="#2de2c4" stroke-width="3" marker-start="url(#parts-t)" marker-end="url(#parts-t)"/>
+  <text x="503" y="211" text-anchor="middle" fill="#2de2c4" font-size="11.5" font-weight="600" transform="rotate(-23.5 503 211)">words, as text</text>
+  <line x1="548" y1="270" x2="470" y2="372" stroke="#f22f46" stroke-width="2.5" marker-end="url(#parts-r)"/>
+  <text x="502" y="315" text-anchor="middle" fill="#f22f46" font-size="11.5" font-weight="600" transform="rotate(-52.6 502 315)">send a text</text>
+  <line x1="772" y1="214" x2="834" y2="214" stroke="#ffc24b" stroke-width="2.5" marker-start="url(#parts-y)" marker-end="url(#parts-y)"/>
+  <text x="803" y="202" text-anchor="middle" fill="#ffc24b" font-size="11" font-weight="600">replies,</text>
+  <text x="803" y="234" text-anchor="middle" fill="#ffc24b" font-size="11" font-weight="600">streamed</text>
+
+  <!-- Web paths along the bottom -->
+  <path d="M604 444 V512 H122 V454" fill="none" stroke="#c9d1e6" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#parts-a)"/>
+  <text x="360" y="504" text-anchor="middle" fill="#c9d1e6" font-size="12.5">After the call, the scorecard link opens in your phone's browser</text>
+  <path d="M72 452 V540 H716 V446" fill="none" stroke="#c9d1e6" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#parts-a)"/>
+  <text x="394" y="562" text-anchor="middle" fill="#c9d1e6" font-size="12.5">Or press "Call me" on the try-it web page, and the server asks Twilio to ring you</text>
+</svg>
