@@ -61,9 +61,14 @@ export function twilioMemory(cfg: TwilioMemoryConfig): MemoryBackend {
     return { drills: JSON.stringify({ firstCallAt: memory.firstCallAt, drills: memory.drills }), lastCallAt: memory.lastCallAt, calls: memory.calls };
   }
 
+  // Twilio finds profiles by phone number. A browser caller (browser:<id>,
+  // browser.ts) has none, so only Scam Gym's own store remembers them.
+  const isPhone = (caller: string) => /^\+[1-9]\d{7,14}$/.test(caller);
+
   return {
     name: "twilio",
     async recall(phone) {
+      if (!isPhone(phone)) return undefined;
       const id = await profileId(phone);
       if (!id) return undefined;
       const res = await call("GET", `/Profiles/${encodeURIComponent(id)}?traitGroups=${GROUP}`);
@@ -80,6 +85,7 @@ export function twilioMemory(cfg: TwilioMemoryConfig): MemoryBackend {
       return cleanMemory({ firstCallAt: stored.firstCallAt, drills: stored.drills, lastCallAt: t.lastCallAt, calls: t.calls });
     },
     async remember(phone, memory) {
+      if (!isPhone(phone)) return;
       const id = await profileId(phone);
       let target = id;
       if (id) {
@@ -104,6 +110,7 @@ export function twilioMemory(cfg: TwilioMemoryConfig): MemoryBackend {
       }
     },
     async forget(phone) {
+      if (!isPhone(phone)) return;
       const id = await profileId(phone);
       if (id) await call("DELETE", `/Profiles/${encodeURIComponent(id)}`);
     },

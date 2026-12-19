@@ -68,18 +68,55 @@ export async function relayToken(secret: string, callSid: string, issuedAt: numb
   return toBase64Url(await hmac("SHA-256", secret, `relay:${callSid}:${issuedAt}`));
 }
 
-// Watch tokens: the web page that placed a call polls /watch?w=<CallSid>.<token>
-// for the drill's progress. Only the page that placed the call has one.
+// Watch tokens: the web page that started a drill polls /watch?w=<id>.<token>
+// for its progress. Only that page has one. The id is the CallSid for "Call
+// me", or web_<nonce> for a browser drill (browser.ts), whose CallSid the
+// server doesn't know until Twilio asks for the TwiML.
 
-export async function watchToken(secret: string, callSid: string): Promise<string> {
-  return `${callSid}.${toBase64Url(await hmac("SHA-256", secret, `watch:${callSid}`))}`;
+const WATCH_ID = /^(CA[0-9a-f]{32}|web_[0-9a-f]{16})$/i;
+
+export async function watchToken(secret: string, watchId: string): Promise<string> {
+  return `${watchId}.${toBase64Url(await hmac("SHA-256", secret, `watch:${watchId}`))}`;
 }
 
-/** Returns the CallSid a watch token is for, or undefined if it isn't genuine. */
+/** Returns the watch a token is for, or undefined if it isn't genuine. */
 export async function readWatchToken(secret: string, token: string): Promise<string | undefined> {
-  const [callSid, sig] = token.split(".");
-  if (!callSid || !sig || !/^CA[0-9a-f]{32}$/i.test(callSid)) return undefined;
-  return timingSafeEqual(await watchToken(secret, callSid), token) ? callSid : undefined;
+  const [watchId, sig] = token.split(".");
+  if (!watchId || !sig || !WATCH_ID.test(watchId)) return undefined;
+  return timingSafeEqual(await watchToken(secret, watchId), token) ? watchId : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Access tokens for the Voice JavaScript SDK: a JWT signed with an API key
+// (HS256), in the form Twilio's helper libraries make
+// (https://www.twilio.com/docs/iam/access-tokens). It lets one browser place
+// outgoing calls to our TwiML App, and nothing else: no incoming calls.
+
+export interface VoiceTokenOptions {
+  accountSid: string;
+  apiKeySid: string;
+  apiKeySecret: string;
+  /** The TwiML App (AP...) whose Voice URL is our /twiml. */
+  appSid: string;
+  identity: string;
+  ttlSeconds: number;
+  nowSeconds?: number;
+}
+
+export async function voiceAccessToken(o: VoiceTokenOptions): Promise<string> {
+  const now = o.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const header = { alg: "HS256", typ: "JWT", cty: "twilio-fpa;v=1" };
+  const payload = {
+    jti: `${o.apiKeySid}-${now}`,
+    iss: o.apiKeySid,
+    sub: o.accountSid,
+    iat: now,
+    exp: now + o.ttlSeconds,
+    grants: { identity: o.identity, voice: { outgoing: { application_sid: o.appSid } } },
+  };
+  const part = (v: unknown) => toBase64Url(encoder.encode(JSON.stringify(v)));
+  const unsigned = `${part(header)}.${part(payload)}`;
+  return `${unsigned}.${toBase64Url(await hmac("SHA-256", o.apiKeySecret, unsigned))}`;
 }
 
 export async function isValidRelayToken(

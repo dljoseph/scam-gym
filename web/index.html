@@ -153,6 +153,9 @@
   .spacer { flex:1; }
   .phone-foot { position:relative; margin-top:16px; display:grid; gap:8px; }
   .phone-foot .btn { width:100%; }
+  .call-ctrls { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .call-ctrls .btn { width:100%; }
+  .btn-ghost[aria-pressed="true"] { border-color:var(--teal); color:var(--teal); }
 
   /* ---------- Rounds ---------- */
   .rounds { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; counter-reset:round; }
@@ -248,7 +251,7 @@
     <div class="wrap">
       <p class="kicker">Try a drill</p>
       <h2 class="title display" id="try-title">Step into <em>the ring</em></h2>
-      <p class="intro">Pick a scam, give us your number, and Julie rings within seconds. This page follows the call live, round by round.</p>
+      <p class="intro">Pick a scam, then give us your number and Julie rings within seconds, or take her call right here in your browser. This page follows the call live, round by round.</p>
       <div class="ring">
         <div class="try">
           <div>
@@ -268,7 +271,20 @@
 
             <!-- Unlocked: the call form -->
             <form id="call-form" class="stack" hidden novalidate>
-              <div>
+              <fieldset class="drills" id="modes" hidden>
+                <legend>How should Julie reach you?</legend>
+                <label class="drill"><input type="radio" name="mode" value="phone" checked><strong>📱 Ring my phone</strong><span>US, Canada and UK numbers</span></label>
+                <label class="drill"><input type="radio" name="mode" value="browser"><strong>💻 Call in this browser</strong><span>Any country, using your microphone</span></label>
+              </fieldset>
+              <div id="browser-fields" hidden>
+                <label class="field" for="region">Set the scam in</label>
+                <select id="region">
+                  <option value="US">The US (American voice, dollars)</option>
+                  <option value="GB">The UK (British voice, pounds)</option>
+                </select>
+                <p class="small">Your browser will ask to use your microphone. Headphones stop Julie hearing herself through your speakers.</p>
+              </div>
+              <div id="phone-fields">
                 <label class="field" for="number">Your mobile number</label>
                 <div class="row">
                   <select id="country" aria-label="Country">
@@ -285,12 +301,12 @@
                 <label class="drill"><input type="radio" name="scam" value="tech"><strong>Internet tech support</strong><span>"Your router has been hacked"</span></label>
                 <label class="drill"><input type="radio" name="scam" value=""><strong>Surprise me</strong><span>Like a real scam call: no warning</span></label>
               </fieldset>
-              <label class="consent"><input type="checkbox" id="consent"><span>This is my own phone and I agree to receive a practice scam call and texts from Scam Gym.</span></label>
+              <label class="consent"><input type="checkbox" id="consent"><span id="consent-text">This is my own phone and I agree to receive a practice scam call and texts from Scam Gym.</span></label>
               <div><button class="btn-red btn-big" type="submit" id="call-btn">🥊 Call me now</button></div>
               <p class="error" id="call-error" role="alert"></p>
               <div class="alt note">
                 Or ring Julie yourself (random scam): <a class="num" id="drill-number" href="#">+1 779 204 7816</a><br>
-                <span class="small"><span id="per-day">3</span> drills per phone number a day. Calls end after 10 minutes. Nothing you say is kept after the call, apart from your private scorecard with numbers and codes blanked out. Scam Gym remembers how your drills went for 90 days, so the next one is different; say &ldquo;forget me&rdquo; to the coach to delete it.</span>
+                <span class="small"><span id="per-day">3</span> drills per phone number or browser a day. Calls end after 10 minutes. Nothing you say is kept after the call, apart from your private scorecard with numbers and codes blanked out. Scam Gym remembers how your drills went for 90 days (by your number, or by a random ID kept in this browser), so the next one is different; say &ldquo;forget me&rdquo; to the coach to delete it.</span>
               </div>
             </form>
           </div>
@@ -307,7 +323,7 @@
                 </div>
                 <div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <ul class="steps" id="steps">
-                  <li data-step="ringing">Ringing your phone</li>
+                  <li data-step="ringing" id="step-ring">Ringing your phone</li>
                   <li data-step="scam">Julie's on the line</li>
                   <li data-step="code">She texts you a code</li>
                   <li data-step="coach">Your coach takes over</li>
@@ -320,6 +336,10 @@
                 <button type="button" class="reveal" id="reveal" hidden>Didn't get the text? Show it here</button>
                 <div class="spacer"></div>
                 <div class="phone-foot">
+                  <div class="call-ctrls" id="call-ctrls" hidden>
+                    <button type="button" class="btn btn-ghost" id="mute" aria-pressed="false">Mute</button>
+                    <button type="button" class="btn btn-red" id="hangup">Hang up</button>
+                  </div>
                   <a class="btn btn-teal" id="scorecard" href="#" target="_blank" rel="noopener noreferrer" hidden>Open your scorecard</a>
                   <button type="button" class="btn btn-ghost" id="again" hidden>Try another drill</button>
                 </div>
@@ -338,7 +358,7 @@
     <div class="wrap">
       <p class="kicker">How a drill works</p>
       <h2 class="title display">Four <em>rounds</em></h2>
-      <p class="intro">Every drill is a real phone call. Julie listens and reacts to whatever you say, and you can talk over her at any moment.</p>
+      <p class="intro">Every drill is a real call, to your phone or in your browser. Julie listens and reacts to whatever you say, and you can talk over her at any moment.</p>
       <div class="rounds">
         <div class="round"><div class="tag">Round 1</div><h3>The call</h3><p>Julie rings as <b>"your bank's fraud team"</b>, a <b>delivery company</b> chasing a fee, or <b>internet tech support</b>. Friendly, plausible and in a hurry.</p></div>
         <div class="round"><div class="tag">Round 2</div><h3>The code</h3><p>Mid-call she <b>texts you a code</b> and pushes you to read it back, "just to verify it's you".</p></div>
@@ -388,14 +408,14 @@
         <ul>
           <li>Never names a real bank, courier or internet provider, and never asks you to click a link, visit a site or install anything.</li>
           <li>Never asks for real card numbers, PINs or passwords. The code is a harmless practice code.</li>
-          <li>Calls go only to people who ask for one, with an access code and a daily limit per number.</li>
+          <li>Calls go only to people who ask for one, with an access code and a daily limit per number or browser.</li>
           <li>Say "stop" at any time and the coach takes over straight away.</li>
         </ul>
       </div>
       <div class="panel">
         <h3>How it's built</h3>
-        <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the call, speech recognition, voices and turn-taking. Claude plays Julie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in its own Cloudflare Durable Object, which streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
-        <div class="stackchips"><span>Twilio Conversation Relay</span><span>Claude</span><span>ElevenLabs voices</span><span>Deepgram</span><span>Cloudflare Workers</span></div>
+        <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the call, speech recognition, voices and turn-taking, and Twilio's <strong>Voice JavaScript SDK</strong> lets you take the call in your browser. Claude plays Julie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in its own Cloudflare Durable Object, which streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
+        <div class="stackchips"><span>Twilio Conversation Relay</span><span>Twilio Voice JS SDK</span><span>Claude</span><span>ElevenLabs voices</span><span>Deepgram</span><span>Cloudflare Workers</span></div>
       </div>
     </div>
   </section>
@@ -426,6 +446,11 @@
   let watchStarted = 0;
   let lastCodeText = "";
   let inCall = false;
+  // "phone" (Call me) or "browser" (Twilio Voice JavaScript SDK).
+  let mode = "phone";
+  let watchMode = "phone";
+  let device = null;
+  let activeCall = null;
 
   async function api(path, body) {
     const res = await fetch(API + path, {
@@ -467,7 +492,10 @@
       $("drill-number").href = "tel:" + info.drillNumber;
     }
     if (info.callsPerNumberPerDay) $("per-day").textContent = String(info.callsPerNumberPerDay);
-    $("number").focus();
+    // Calls in the browser, when the server has them switched on.
+    $("modes").hidden = !info.browserCalls;
+    if (!info.browserCalls) setMode("phone");
+    if (mode === "phone") $("number").focus();
   }
 
   function prettyNumber(e164) {
@@ -502,9 +530,45 @@
     $("number").placeholder = "07700 900123";
   }
 
-  // --- Call me -----------------------------------------------------------------
-  $("call-form").addEventListener("submit", async (e) => {
+  // --- Phone or browser ---------------------------------------------------------
+  const CONSENT = {
+    phone: "This is my own phone and I agree to receive a practice scam call and texts from Scam Gym.",
+    browser: "I agree to a practice scam call from Scam Gym in this browser, using my microphone.",
+  };
+  function setMode(next) {
+    mode = next === "browser" ? "browser" : "phone";
+    const radio = document.querySelector('input[name="mode"][value="' + mode + '"]');
+    if (radio) radio.checked = true;
+    $("phone-fields").hidden = mode !== "phone";
+    $("browser-fields").hidden = mode !== "browser";
+    $("consent-text").textContent = CONSENT[mode];
+    $("call-btn").textContent = mode === "browser" ? "🎧 Start the call" : "🥊 Call me now";
+    if (!inCall) $("step-ring").textContent = mode === "browser" ? "Connecting your browser" : "Ringing your phone";
+    $("call-error").textContent = "";
+  }
+  document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener("change", () => setMode(r.value)));
+  // The scam's country for a browser call: British for UK visitors, otherwise American.
+  const ukVisitor = (navigator.language || "").toLowerCase() === "en-gb" ||
+    (Intl.DateTimeFormat().resolvedOptions().timeZone || "") === "Europe/London";
+  $("region").value = ukVisitor ? "GB" : "US";
+
+  // --- Start a drill -------------------------------------------------------------
+  $("call-form").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (inCall) return;
+    if (mode === "browser") callInBrowser();
+    else callMe();
+  });
+
+  function backToLock(data) {
+    sessionStorage.removeItem(STORE);
+    $("call-form").hidden = true;
+    $("locked").hidden = false;
+    $("unlock-error").textContent = data.error || "Please enter the access code again.";
+  }
+
+  // --- Call me -----------------------------------------------------------------
+  async function callMe() {
     const err = $("call-error");
     err.textContent = "";
     const raw = $("number").value.trim();
@@ -515,16 +579,10 @@
     $("call-btn").disabled = true;
     try {
       const { status, data } = await api("/call", { to, scam, consent: true, code: accessCode });
-      if (status === 401 || status === 503) {
-        sessionStorage.removeItem(STORE);
-        $("call-form").hidden = true;
-        $("locked").hidden = false;
-        $("unlock-error").textContent = data.error || "Please enter the access code again.";
-        return;
-      }
+      if (status === 401 || status === 503) { backToLock(data); return; }
       if (!data.ok) { err.textContent = data.error || "We couldn't place the call. Please try again."; return; }
       inCall = true;
-      startWatching(data.watch);
+      startWatching(data.watch, "phone");
       if (matchMedia("(max-width:860px)").matches) $("phone").scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (e2) {
       err.textContent = "Couldn't reach Scam Gym. Please check your connection and try again.";
@@ -532,6 +590,145 @@
       // One drill at a time: "Call me" comes back when this one ends.
       $("call-btn").disabled = inCall;
     }
+  }
+
+  // --- Call in this browser ---------------------------------------------------------
+  // Twilio's Voice JavaScript SDK turns the browser into the phone. The server
+  // gives this page a short-lived access token that can start one drill; the
+  // call goes to the same Scam Gym server as a phone call, and the practice
+  // code and the scorecard link appear on the phone below instead of by text.
+  const SDK_URL = "https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.2/dist/twilio.min.js";
+  const SDK_SRI = "sha384-thJvJ82wD+DqPAmv2BEiCAf7BGrG2q+uaBP+MkzHGg0iTGaeR4SrAgEB+Z7xxds9";
+  let sdkLoading = null;
+
+  function loadSdk() {
+    if (window.Twilio && window.Twilio.Device) return Promise.resolve(window.Twilio);
+    if (!sdkLoading) {
+      sdkLoading = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = SDK_URL;
+        el.integrity = SDK_SRI;
+        el.crossOrigin = "anonymous";
+        el.async = true;
+        el.addEventListener("load", () => (window.Twilio && window.Twilio.Device ? resolve(window.Twilio) : reject(new Error("sdk"))));
+        el.addEventListener("error", () => { sdkLoading = null; reject(new Error("sdk")); });
+        document.head.appendChild(el);
+      });
+    }
+    return sdkLoading;
+  }
+
+  // A random ID kept in this browser, so Scam Gym can tell a returning browser
+  // (as it tells a returning phone number) and count its drills.
+  function browserId(fromServer) {
+    const KEY = "scamgym.browser";
+    let id = "";
+    try { id = localStorage.getItem(KEY) || ""; } catch (e) { /* storage off */ }
+    if (fromServer && /^[0-9a-f]{32}$/.test(fromServer)) id = fromServer;
+    if (!/^[0-9a-f]{32}$/.test(id)) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    try { localStorage.setItem(KEY, id); } catch (e) { /* storage off */ }
+    return id;
+  }
+
+  async function callInBrowser() {
+    const err = $("call-error");
+    err.textContent = "";
+    if (!$("consent").checked) { err.textContent = "Please tick the box to agree to the practice call."; return; }
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      err.textContent = "This browser can't make calls. Try a recent Chrome, Edge, Firefox or Safari, or choose \u201cRing my phone\u201d.";
+      return;
+    }
+    const scam = (document.querySelector('input[name="scam"]:checked') || {}).value || undefined;
+    const region = $("region").value === "GB" ? "GB" : "US";
+    $("call-btn").disabled = true;
+    inCall = true;
+    lastStage = "";
+    try {
+      // Ask for the microphone first, so a "no" doesn't use up a drill.
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+        err.textContent = "Scam Gym needs your microphone for a call in the browser. Allow it from the icon in the address bar, then try again.";
+        inCall = false;
+        return;
+      }
+      const [sdk, res] = await Promise.all([
+        loadSdk(),
+        api("/browser-call", { code: accessCode, consent: true, browser: browserId(), scam, region }),
+      ]);
+      const { status, data } = res;
+      if (status === 401 || status === 503 && /closed/.test(data.error || "")) { inCall = false; backToLock(data); return; }
+      if (!data.ok) { err.textContent = data.error || "We couldn't start the call. Please try again."; inCall = false; return; }
+      browserId(data.browser);
+      startWatching(data.watch, "browser");
+      if (matchMedia("(max-width:860px)").matches) $("phone").scrollIntoView({ behavior: "smooth", block: "center" });
+      device = new sdk.Device(data.token, {
+        codecPreferences: ["opus", "pcmu"],
+        closeProtection: "Leaving this page will end your Scam Gym call.",
+        logLevel: "error",
+      });
+      // Before the call is up, any error (network, firewall, token) means it won't connect.
+      const connectFailed = (e) => {
+        console.warn("Scam Gym call:", e && e.message);
+        if (activeCall && activeCall.status() === "open") return;
+        err.textContent = "The call couldn't connect. Your network may block calls in the browser: try another network, or choose \u201cRing my phone\u201d.";
+        browserCallOver(true);
+      };
+      device.on("error", connectFailed);
+      const giveUp = setTimeout(() => connectFailed(new Error("timed out")), 30000);
+      activeCall = await device.connect({ params: { scam: scam || "", region } });
+      if (!device) return; // failed while connecting
+      activeCall.on("accept", () => clearTimeout(giveUp));
+      activeCall.on("disconnect", () => clearTimeout(giveUp));
+      activeCall.on("accept", () => {
+        $("call-ctrls").hidden = false;
+        $("mute").setAttribute("aria-pressed", "false");
+        $("mute").textContent = "Mute";
+      });
+      activeCall.on("disconnect", () => browserCallOver(false));
+      activeCall.on("cancel", () => browserCallOver(true));
+      activeCall.on("error", connectFailed);
+    } catch (e) {
+      err.textContent = e && e.message === "sdk"
+        ? "Couldn't load the calling software. Please check your connection and try again."
+        : "The call couldn't start. Please try again, or choose \u201cRing my phone\u201d.";
+      browserCallOver(true);
+    } finally {
+      $("call-btn").disabled = inCall;
+    }
+  }
+
+  /**
+   * The browser call has ended. If the drill never began (it failed, or Scam
+   * Gym turned the call away), say so; otherwise keep watching for the scorecard.
+   */
+  function browserCallOver(failed) {
+    $("call-ctrls").hidden = true;
+    if (device) { try { device.destroy(); } catch (e) { /* already gone */ } }
+    device = null;
+    activeCall = null;
+    if (failed || ["", "calling", "answered"].includes(lastStage)) {
+      clearTimeout(pollTimer);
+      const watching = !!watch;
+      watch = "";
+      inCall = false;
+      $("call-btn").disabled = false;
+      if (watching) render({ stage: "missed", missed: "failed" });
+    }
+  }
+
+  $("hangup").addEventListener("click", () => {
+    if (activeCall) activeCall.disconnect();
+  });
+  $("mute").addEventListener("click", () => {
+    if (!activeCall) return;
+    const muted = !activeCall.isMuted();
+    activeCall.mute(muted);
+    $("mute").setAttribute("aria-pressed", String(muted));
+    $("mute").textContent = muted ? "Unmute" : "Mute";
   });
 
   // --- Live progress -----------------------------------------------------------
@@ -539,8 +736,12 @@
   const STEP_OF = { calling: "ringing", ringing: "ringing", answered: "scam", scam: "scam", code: "code", coach: "coach", ended: "ended" };
   const MISSED = { busy: "Your line was busy.", "no-answer": "No answer.", failed: "The call couldn't go through.", canceled: "The call was cancelled." };
 
-  function startWatching(token) {
+  let lastStage = "";
+
+  function startWatching(token, how) {
     clearTimeout(pollTimer);
+    watchMode = how === "browser" ? "browser" : "phone";
+    $("step-ring").textContent = watchMode === "browser" ? "Connecting your browser" : "Ringing your phone";
     watch = token || "";
     watchStarted = Date.now();
     lastCodeText = "";
@@ -567,7 +768,9 @@
       inCall = false;
       $("wave").classList.remove("on");
       $("call-btn").disabled = false;
-      if (status && status.stage === "ended" && !status.scorecardUrl) $("what").textContent = "Your scorecard is on its way by text.";
+      if (status && status.stage === "ended" && !status.scorecardUrl) {
+        $("what").textContent = watchMode === "browser" ? "Your scorecard couldn't be made this time." : "Your scorecard is on its way by text.";
+      }
       $("again").hidden = false;
       return;
     }
@@ -575,6 +778,7 @@
   }
 
   function render(s) {
+    lastStage = s.stage;
     const avatar = $("avatar");
     const who = $("who");
     const what = $("what");
@@ -595,12 +799,15 @@
     if (s.stage === "calling" || s.stage === "ringing") {
       avatar.textContent = "?"; avatar.classList.add("live");
       who.textContent = "Unknown caller";
-      what.textContent = s.stage === "calling" ? "Placing the call…" : "Ringing your phone now. Pick up!";
+      what.textContent = watchMode === "browser"
+        ? "Connecting… Allow your microphone if your browser asks."
+        : s.stage === "calling" ? "Placing the call…" : "Ringing your phone now. Pick up!";
     } else if (s.stage === "answered" || s.stage === "scam" || s.stage === "code") {
       avatar.textContent = "J"; avatar.classList.add("live");
       who.textContent = "Julie";
       what.textContent = s.stage === "code" ? "She's sent you a code. Will you read it out?" : "On the line. Stay sharp.";
     } else if (s.stage === "coach") {
+      // (In the browser, the "text" with the code stays on the phone below.)
       avatar.textContent = "C"; avatar.classList.add("coach");
       who.textContent = "Your coach";
       what.textContent = s.outcome === "gave_code" ? "You read the code out. Let's see what happened." : "Drill over. Debrief in progress.";
@@ -634,6 +841,7 @@
   });
 
   $("again").addEventListener("click", () => {
+    if (activeCall) return;
     clearTimeout(pollTimer);
     watch = "";
     inCall = false;

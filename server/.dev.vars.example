@@ -4,3 +4,7 @@ TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
 # Access codes for the try-it page, comma-separated (8+ letters or digits each).
 ACCESS_CODES=LOCAL-TEST-CODE
+# Optional: calls in the browser (and Twilio Conversation Memory) use an API key
+# from the same Twilio account, plus TWILIO_TWIML_APP_SID in wrangler.jsonc.
+# TWILIO_API_KEY_SID=SKxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+# TWILIO_API_KEY_SECRET=your_api_key_secret

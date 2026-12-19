@@ -10,10 +10,11 @@ What Julie and Sam say, the drills and the tools aren't in this folder: they are
 
 | Route | Who calls it | What it does |
 | --- | --- | --- |
-| `POST /twiml` | Twilio voice webhook | Checks `X-Twilio-Signature`, then answers with `<Connect><ConversationRelay>`: en-GB, ElevenLabs voice, Deepgram, turn detection, `ignoreBackchannel`, and a safety intro as the welcome greeting. |
+| `POST /twiml` | Twilio voice webhook, and the TwiML App's Voice URL | Checks `X-Twilio-Signature`, then answers with `<Connect><ConversationRelay>`: en-GB, ElevenLabs voice, Deepgram, turn detection, `ignoreBackchannel`, and a safety intro as the welcome greeting. A call from `client:web_…` is a browser drill: it must come from our TwiML App and account, and each access token starts one drill. |
 | `GET /relay` | Conversation Relay | WebSocket. The URL carries a signed, call-bound token (30 minutes), so nobody else can open a socket and spend Claude tokens. Handed to the call's Durable Object. |
 | `POST /unlock` | The try-it page | Checks a judge's access code (`{"code": "..."}`) and answers with the drill number and limits. |
 | `POST /call` | "Call me" button | Twilio rings the visitor. Needs `code` (an access code), `consent: true` and `to` (E.164, on the allow list of country prefixes `+1,+44`); optional `scam`. 3 drills per number and 25 per day, shared with inbound calls. CORS for the origins in `ALLOWED_ORIGINS`. Answers with a `watch` token. |
+| `POST /browser-call` | "Call in this browser" | A drill from the browser (`src/browser.ts`). Needs `code` and `consent: true`; optional `browser` (the page's 32-hex browser ID), `scam`, `region` (`GB` or `US`). Answers with a Twilio access token (5 minutes) that can place one call to the TwiML App, and a `watch` token. The drill is counted when Twilio asks `/twiml` for it, against the same per-day limits as a phone number. Off (503) until `TWILIO_TWIML_APP_SID`, `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` are set. |
 | `GET /watch?w=` | The try-it page | The call's live progress: `calling`, `ringing`, `answered`, `scam`, `code` (with the practice code text, for testers whose texts don't arrive), `coach`, `ended` (with the scorecard link) or `missed`. Only the page that placed the call has the token; it expires 2 hours after the call. |
 | `POST /call-events` | Twilio status callbacks | Ringing, answered, completed, busy, no answer. Signature checked. |
 | `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44...", "code": "..."}`) to check texts arrive. Same gate as `/call`, 2 texts per number per day. |
@@ -87,13 +88,15 @@ npm run typecheck
 2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `ACCESS_CODES` and, to remember returning callers, `CALLER_MEMORY_KEY` (or **Settings > Variables and Secrets** in the dashboard). Never commit them. `ACCESS_CODES` is a comma-separated list of codes for the try-it page (at least 8 letters or digits each; case, spaces and dashes are ignored). While it's unset, "Call me" and the test text are switched off, so deleting it is the kill switch. Inbound calls to the number keep working, within the daily limits.
 3. **Settings.** Set `TWILIO_PHONE_NUMBER` in `wrangler.jsonc` (or the dashboard) to the drill number, and `PUBLIC_BASE_URL` to your Worker's address. The other `vars` have sensible defaults.
 4. **Twilio.** Upgrade the account (Conversation Relay isn't on trial accounts) and accept the Predictive and Generative AI/ML Features Addendum in the Twilio Console's Voice settings. Buy a number for the drill and set its **A call comes in** webhook to `https://scam-gym.<your-subdomain>.workers.dev/twiml` (HTTP POST).
-5. Ring the number.
+5. **Calls in the browser (optional).** In the same Twilio account: create a TwiML App (Voice > TwiML Apps) whose Voice Request URL is `https://<your address>/twiml` (HTTP POST), and put its `AP...` SID in `TWILIO_TWIML_APP_SID`. Create a Standard API key (Account > API keys) and set `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` as secrets. The key signs the browser's access tokens, and Twilio Conversation Memory uses it too.
+6. Ring the number.
 
 ## Settings (`wrangler.jsonc` vars)
 
 | Name | Default | Notes |
 | --- | --- | --- |
 | `TWILIO_PHONE_NUMBER` | `+17792047816` | The drill number, E.164. Places calls, and texts US (+1) numbers. |
+| `TWILIO_TWIML_APP_SID` | Scam Gym's TwiML App | The TwiML App the browser's calls go to (its Voice URL is `/twiml`). Empty, or no API key, means "Call in this browser" is off. Not a secret. |
 | `TWILIO_MESSAGING_SERVICE_SID` | the "Scam Gym drill texts" service | Texts every non-US number from the alphanumeric sender "ScamGym". UK networks reject texts from overseas numbers (Twilio error 21612). Not a secret. |
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | The coach's model, and the default for the scammer. |
 | `SCAMMER_MODEL` | `claude-haiku-5-5` | The scammer's model. |
@@ -104,7 +107,7 @@ npm run typecheck
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
-| `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `25`, scamgym.app | Guard rails for `POST /call` and inbound calls, which share the counts (UTC days). At about $0.60 a drill, 25 a day caps the worst case near $15 a day. |
+| `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `25`, scamgym.app | Guard rails for `POST /call`, inbound calls and browser drills, which share the counts (UTC days; a browser counts like a number). At about $0.60 a drill, 25 a day caps the worst case near $15 a day. |
 | `WRONG_CODES_PER_DAY` | `10` | Wrong access codes one visitor (by IP) may try a day; 200 in total shuts the gate for the day. |
 | `PUBLIC_BASE_URL`, `SCORECARD_DAYS` | `https://scamgym.app`, `30` | Scorecard links are `PUBLIC_BASE_URL/s/<id>`; unset means no page, just a texted summary. Records delete themselves after `SCORECARD_DAYS`. |
 | `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |

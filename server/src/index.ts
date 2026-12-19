@@ -6,6 +6,9 @@
 //   POST /call    "Call me" trigger for the web page: Twilio rings the visitor.
 //                 Needs the access code and consent. Optional "scam": bank,
 //                 parcel or tech (otherwise a surprise). Returns a watch token.
+//   POST /browser-call  A drill from the browser instead (browser.ts): needs the
+//                 access code and consent, and returns a one-drill Twilio access
+//                 token for the Voice JavaScript SDK, plus a watch token.
 //   GET  /watch   The drill's live progress for the page that placed the call.
 //   POST /call-events  Twilio's call status callbacks (ringing, no answer...).
 //   POST /test-sms  Texts a number one fixed message, to check texts arrive.
@@ -19,6 +22,15 @@
 
 import { settings, voiceFor, type Env } from "./env";
 import { checkAccessCode, visitorKey } from "./gate";
+import {
+  browserCallerKey,
+  browserRegion,
+  browserWatchId,
+  isBrowserId,
+  newBrowserId,
+  newBrowserIdentity,
+  parseBrowserCaller,
+} from "./browser";
 import type { CallLimiter } from "./limiter";
 import { isDiallable } from "./dial";
 import { isScamType, localeFor, pickScenario, SCAM_TYPES } from "./locale";
@@ -38,6 +50,7 @@ import {
   sayAndHangupTwiml,
   readWatchToken,
   sendSms,
+  voiceAccessToken,
   watchToken,
 } from "./twilio";
 import type { CallWatch } from "./call-watch";
@@ -68,6 +81,9 @@ export default {
         case "/call":
           if (request.method === "OPTIONS") return corsPreflight(request, env);
           return request.method === "POST" ? await handleCallMe(request, env) : methodNotAllowed();
+        case "/browser-call":
+          if (request.method === "OPTIONS") return corsPreflight(request, env);
+          return request.method === "POST" ? await handleBrowserCall(request, env) : methodNotAllowed();
         case "/watch":
           if (request.method === "OPTIONS") return corsPreflight(request, env);
           return request.method === "GET" ? await handleWatch(request, env) : methodNotAllowed();
@@ -137,7 +153,9 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
     return twiml(sayAndHangupTwiml("Sorry, something went wrong starting your drill. Please try again later."));
   }
 
-  const s = settings(env);
+  // A drill from the browser, via our TwiML App (browser.ts).
+  if ((params.From ?? "").startsWith("client:")) return twiml(await browserTwiml(request, env, params));
+
   const outbound = (params.Direction ?? "").startsWith("outbound");
   // The person being drilled: the caller on an inbound call, the called number on an outbound one.
   const drilled = outbound ? params.To ?? "" : params.From ?? "";
@@ -156,33 +174,84 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
       );
     }
   }
-  const locale = localeFor(drilled);
   // Which drill: chosen by the "Call me" form (?scam=), otherwise a surprise.
   const requested = new URL(request.url).searchParams.get("scam");
+  return twiml(await drillTwiml(request, env, callSid, localeFor(drilled), requested, {}));
+}
+
+/** <Connect><ConversationRelay> for one drill, with its signed relay URL. */
+async function drillTwiml(
+  request: Request,
+  env: Env,
+  callSid: string,
+  locale: ReturnType<typeof localeFor>,
+  requested: string | null | undefined,
+  extra: Record<string, string>,
+): Promise<string> {
+  const s = settings(env);
   const script = scamScript(locale, pickScenario(locale, Math.random, isScamType(requested) ? requested : undefined));
   const issuedAt = Math.floor(Date.now() / 1000);
   const token = await relayToken(env.TWILIO_AUTH_TOKEN, callSid, issuedAt);
   const origin = new URL(request.url);
   const wsScheme = origin.protocol === "http:" ? "ws:" : "wss:";
   const relayUrl = `${wsScheme}//${origin.host}/relay?call=${callSid}&ts=${issuedAt}&sig=${token}`;
+  return conversationRelayTwiml({
+    relayUrl,
+    welcomeGreeting: WELCOME_GREETING,
+    language: locale.language,
+    // The welcome and the coach share a voice; the scammer's is switched in by config.
+    voice: voiceFor(s, locale.region, "coach"),
+    ttsProvider: s.ttsProvider,
+    transcriptionProvider: s.transcriptionProvider,
+    speechModel: s.speechModel,
+    turnDetection: s.turnDetection,
+    eotThreshold: s.eotThreshold,
+    speechTimeoutMs: s.speechTimeoutMs,
+    hints: script.hints,
+    parameters: { scam: script.type, ...extra },
+  });
+}
 
-  return twiml(
-    conversationRelayTwiml({
-      relayUrl,
-      welcomeGreeting: WELCOME_GREETING,
-      language: locale.language,
-      // The welcome and the coach share a voice; the scammer's is switched in by config.
-      voice: voiceFor(s, locale.region, "coach"),
-      ttsProvider: s.ttsProvider,
-      transcriptionProvider: s.transcriptionProvider,
-      speechModel: s.speechModel,
-      turnDetection: s.turnDetection,
-      eotThreshold: s.eotThreshold,
-      speechTimeoutMs: s.speechTimeoutMs,
-      hints: script.hints,
-      parameters: { scam: script.type },
-    }),
-  );
+/**
+ * A drill from the browser: Twilio asks our TwiML App's Voice URL (/twiml)
+ * what to do with a call from client:web_<browser id>_<nonce>. Each access
+ * token starts one drill, and drills count against the same limits as phone
+ * numbers (per browser, and per day in total).
+ */
+async function browserTwiml(request: Request, env: Env, params: Record<string, string>): Promise<string> {
+  const caller = parseBrowserCaller(params.From ?? "");
+  const ours =
+    !!caller &&
+    !!env.TWILIO_TWIML_APP_SID &&
+    params.ApplicationSid === env.TWILIO_TWIML_APP_SID &&
+    params.AccountSid === env.TWILIO_ACCOUNT_SID;
+  if (!caller || !ours) {
+    console.log(JSON.stringify({ event: "browser.refused", reason: caller ? "app" : "identity" }));
+    return sayAndHangupTwiml("Sorry, this call can't start a drill.");
+  }
+  const limiter = limiterFor(env);
+  if (!(await limiter.claimOnce(`nonce:${caller.nonce}`))) {
+    console.log(JSON.stringify({ event: "browser.refused", reason: "token_reused" }));
+    return sayAndHangupTwiml("This drill has already been used. Please start a new one from the Scam Gym page.");
+  }
+  const limit = await limiter.take(browserCallerKey(caller.browserId), perNumberLimit(env), dailyLimit(env));
+  if (!limit.ok) {
+    console.log(JSON.stringify({ event: "browser.limited", reason: limit.reason }));
+    return sayAndHangupTwiml(
+      limit.reason === "number_limit"
+        ? "Thanks for trying Scam Gym. You've had today's drills from this browser. Please try again tomorrow."
+        : "Thanks for trying Scam Gym. We've reached today's limit for drills. Please try again tomorrow.",
+    );
+  }
+  const region = browserRegion(params.region);
+  const watch = browserWatchId(caller.nonce);
+  await watchFor(env, watch).update({ stage: "answered" });
+  console.log(JSON.stringify({ event: "browser.call", region, scam: isScamType(params.scam) ? params.scam : "surprise" }));
+  return drillTwiml(request, env, params.CallSid, localeFor("", region), params.scam, {
+    browser: caller.browserId,
+    region,
+    watch,
+  });
 }
 
 async function handleRelay(request: Request, env: Env): Promise<Response> {
@@ -288,6 +357,7 @@ async function handleUnlock(request: Request, env: Env): Promise<Response> {
       drillNumber: env.TWILIO_PHONE_NUMBER,
       callsPerNumberPerDay: perNumberLimit(env),
       prefixes: (env.ALLOWED_DIAL_PREFIXES ?? "+1,+44").split(",").map((p) => p.trim()).filter(Boolean),
+      browserCalls: browserCallsOn(env),
     },
     200,
     cors,
@@ -347,13 +417,64 @@ async function handleCallMe(request: Request, env: Env): Promise<Response> {
   return json({ ok: true, message: "Calling you now. Pick up to start your drill.", watch }, 200, cors);
 }
 
+/** Drills from the browser need a TwiML App and an API key to sign access tokens. */
+function browserCallsOn(env: Env): boolean {
+  return !!(env.TWILIO_TWIML_APP_SID && env.TWILIO_API_KEY_SID && env.TWILIO_API_KEY_SECRET);
+}
+
+/** How long a browser's access token lasts: long enough to allow the microphone, too short to keep. */
+const BROWSER_TOKEN_SECONDS = 300;
+
+/**
+ * "Call from this browser": checks the access code, consent and today's
+ * limits, then returns a Twilio access token that can place one call to our
+ * TwiML App. The drill is counted when Twilio asks for its TwiML, so a
+ * microphone the browser won't share doesn't use one up.
+ */
+async function handleBrowserCall(request: Request, env: Env): Promise<Response> {
+  const cors = corsHeaders(request, env);
+  const body = await readBody(request);
+  const shut = await gate(request, env, body.code, cors);
+  if (shut) return shut;
+  if (!browserCallsOn(env)) return json({ ok: false, error: "Calls from the browser aren't switched on yet." }, 503, cors);
+  if (body.consent !== true && body.consent !== "true" && body.consent !== "on") {
+    return json({ ok: false, error: "Please confirm you agree to a practice scam call." }, 400, cors);
+  }
+  const browserId = isBrowserId(body.browser) ? body.browser : newBrowserId();
+  const limit = await limiterFor(env).allowed(browserCallerKey(browserId), perNumberLimit(env), dailyLimit(env));
+  if (!limit.ok) {
+    const error =
+      limit.reason === "number_limit"
+        ? "This browser has had its drills for today. Please try again tomorrow."
+        : "Scam Gym has reached today's call limit. Please try again tomorrow.";
+    return json({ ok: false, error }, 429, cors);
+  }
+  const { identity, nonce } = newBrowserIdentity(browserId);
+  const token = await voiceAccessToken({
+    accountSid: env.TWILIO_ACCOUNT_SID,
+    apiKeySid: env.TWILIO_API_KEY_SID!,
+    apiKeySecret: env.TWILIO_API_KEY_SECRET!,
+    appSid: env.TWILIO_TWIML_APP_SID!,
+    identity,
+    ttlSeconds: BROWSER_TOKEN_SECONDS,
+  });
+  const watchId = browserWatchId(nonce);
+  await watchFor(env, watchId).update({ stage: "calling", ...(isScamType(body.scam) ? { scam: body.scam } : {}) });
+  console.log(JSON.stringify({ event: "browser.token", scam: isScamType(body.scam) ? body.scam : "surprise" }));
+  return json(
+    { ok: true, token, browser: browserId, watch: await watchToken(env.TWILIO_AUTH_TOKEN, watchId) },
+    200,
+    { ...cors, "cache-control": "no-store" },
+  );
+}
+
 /** The drill's progress, for the page that placed the call. */
 async function handleWatch(request: Request, env: Env): Promise<Response> {
   const cors = corsHeaders(request, env);
   const token = new URL(request.url).searchParams.get("w") ?? "";
-  const callSid = await readWatchToken(env.TWILIO_AUTH_TOKEN, token);
-  if (!callSid) return json({ ok: false, error: "Unknown call." }, 404, { ...cors, "cache-control": "no-store" });
-  const status = await watchFor(env, callSid).read();
+  const watchId = await readWatchToken(env.TWILIO_AUTH_TOKEN, token);
+  if (!watchId) return json({ ok: false, error: "Unknown call." }, 404, { ...cors, "cache-control": "no-store" });
+  const status = await watchFor(env, watchId).read();
   if (!status) return json({ ok: false, error: "This call has expired." }, 404, { ...cors, "cache-control": "no-store" });
   return json({ ok: true, status }, 200, { ...cors, "cache-control": "no-store" });
 }
@@ -375,8 +496,9 @@ function limiterFor(env: Env): DurableObjectStub<CallLimiter> {
   return env.CALL_LIMITER.get(env.CALL_LIMITER.idFromName("global")) as DurableObjectStub<CallLimiter>;
 }
 
-function watchFor(env: Env, callSid: string): DurableObjectStub<CallWatch> {
-  return env.CALL_WATCH.get(env.CALL_WATCH.idFromName(callSid)) as DurableObjectStub<CallWatch>;
+/** A drill's watch, named by its CallSid ("Call me") or web_<nonce> (browser drills). */
+function watchFor(env: Env, watchId: string): DurableObjectStub<CallWatch> {
+  return env.CALL_WATCH.get(env.CALL_WATCH.idFromName(watchId)) as DurableObjectStub<CallWatch>;
 }
 
 function perNumberLimit(env: Env): number {

@@ -1,6 +1,7 @@
 // Cloudflare Workers config for the Scam Gym call server (Workers Free plan).
 // Secrets are NOT set here: run `npx wrangler secret put ANTHROPIC_API_KEY`
-// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ACCESS_CODES, CALLER_MEMORY_KEY), or add them in
+// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ACCESS_CODES, CALLER_MEMORY_KEY, and
+// TWILIO_API_KEY_SID / TWILIO_API_KEY_SECRET for drills in the browser), or add them in
 // the dashboard. ACCESS_CODES holds the judges' access codes for "Call me";
 // while it's unset, "Call me" and the test text are switched off.
 {
@@ -45,6 +46,11 @@
     // alphanumeric sender "ScamGym", used to text
     // UK (and other non-US) numbers. Not a secret.
     "TWILIO_MESSAGING_SERVICE_SID": "MGec6efe6367c4adcbbb4308f48d82d5d7",
+    // TwiML App (AP...) for drills taken in the browser with the Voice
+    // JavaScript SDK; its Voice URL is /twiml. Browser drills are off while
+    // this is empty or the TWILIO_API_KEY_SID / TWILIO_API_KEY_SECRET secrets
+    // aren't set. Not a secret.
+    "TWILIO_TWIML_APP_SID": "",
     // Coach model; the scammer uses a faster model so her replies start sooner.
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "SCAMMER_MODEL": "claude-haiku-5-5",

@@ -55,13 +55,21 @@ const claudeScript = [
     },
   },
 ];
+// A drill from the browser (step 9) is set in the US, so its scam turns are
+// told apart by their American English and answered from this script.
+const browserScript = [
+  { text: ["I'm texting you a remote access code now."], tools: [{ name: "send_security_code" }] },
+  { text: ["Could you read that code back to me?"] },
+];
 const claudeRequests = [];
 const claude = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", async () => {
     claudeRequests.push({ path: req.url, headers: req.headers, body: JSON.parse(body || "{}") });
-    const reply = claudeScript.shift() ?? { text: ["Sorry?"] };
+    const parsed = JSON.parse(body || "{}");
+    const us = parsed.stream && JSON.stringify(parsed.system ?? "").includes("American English") && browserScript.length;
+    const reply = (us ? browserScript.shift() : claudeScript.shift()) ?? { text: ["Sorry?"] };
     if (!JSON.parse(body || "{}").stream) {
       res.writeHead(200, { "content-type": "application/json", "request-id": "req_e2e" });
       res.end(JSON.stringify(jsonMessage(reply)));
@@ -109,6 +117,10 @@ const vars = {
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
   WRONG_CODES_PER_DAY: "4",
   CALLER_MEMORY_KEY: "e2e-memory-key",
+  // Drills from the browser: a TwiML App and an API key to sign access tokens.
+  TWILIO_TWIML_APP_SID: "AP" + "4".repeat(32),
+  TWILIO_API_KEY_SID: "SK" + "5".repeat(32),
+  TWILIO_API_KEY_SECRET: "e2e_api_key_secret",
   // Twilio Conversation Memory goes to the mock too, never the real store.
   TWILIO_MEMORY_BASE: `http://127.0.0.1:${twilioPort}`,
 };
@@ -315,6 +327,7 @@ try {
   const unlockBody = await unlock.json();
   check("unlock accepts the code and gives the drill number", unlock.status === 200 && unlockBody.drillNumber === "+17792047816", JSON.stringify(unlockBody));
   check("unlock sends CORS headers for the web page", unlock.headers.get("access-control-allow-origin") === "https://example.test");
+  check("unlock says drills from the browser are on", unlockBody.browserCalls === true);
   const callsBefore = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).length;
   const noCode = await post("/call", { to: "+12025550177", consent: true });
   check("call-me needs the access code", noCode.status === 401, `status ${noCode.status}`);
@@ -373,6 +386,86 @@ try {
   });
   const inboundTwiml = await inboundRes.text();
   check("inbound calls over the limit hear a polite goodbye", inboundTwiml.includes("<Say") && inboundTwiml.includes("<Hangup/>") && !inboundTwiml.includes("ConversationRelay"), inboundTwiml);
+
+  // 9. A drill from the browser (Voice JavaScript SDK, via our TwiML App).
+  {
+    const BROWSER_ID = randomBytes(16).toString("hex");
+    const browserCall = (body) => post("/browser-call", { code: CODE, consent: true, browser: BROWSER_ID, scam: "tech", ...body });
+    // (Not tried without the code here: wrong codes count towards step 8's lock-out. It's the same gate as /call.)
+    const noConsentB = await browserCall({ consent: false });
+    check("browser-call needs consent", noConsentB.status === 400, `status ${noConsentB.status}`);
+    const okB = await browserCall({});
+    const okBBody = await okB.json();
+    const [h, p, sig] = String(okBBody.token ?? "").split(".");
+    const claims = p ? JSON.parse(Buffer.from(p, "base64url").toString("utf8")) : {};
+    const signedRight = sig === createHmac("sha256", vars.TWILIO_API_KEY_SECRET).update(`${h}.${p}`).digest("base64url");
+    const identity = claims.grants?.identity ?? "";
+    check(
+      "browser-call returns a one-drill access token for the TwiML App",
+      okB.status === 200 && signedRight && claims.iss === vars.TWILIO_API_KEY_SID && claims.sub === vars.TWILIO_ACCOUNT_SID &&
+        claims.grants?.voice?.outgoing?.application_sid === vars.TWILIO_TWIML_APP_SID && !claims.grants?.voice?.incoming &&
+        identity.startsWith(`web_${BROWSER_ID}_`) && claims.exp - claims.iat <= 600,
+      JSON.stringify(claims),
+    );
+    const watchB = `${BASE}/watch?w=${encodeURIComponent(okBBody.watch ?? "")}`;
+    check("browser-call returns a watch token", (await (await fetch(watchB)).json()).status?.stage === "calling");
+
+    // Twilio asks the TwiML App's Voice URL what to do with the browser's call.
+    const sidB = "CA" + randomBytes(16).toString("hex");
+    const appParams = (extra = {}) => ({
+      CallSid: sidB, AccountSid: vars.TWILIO_ACCOUNT_SID, ApplicationSid: vars.TWILIO_TWIML_APP_SID,
+      From: `client:${identity}`, Caller: `client:${identity}`, To: "", Direction: "inbound", scam: "tech", region: "US", ...extra,
+    });
+    const askTwiml = (form) =>
+      fetch(`${BASE}/twiml`, {
+        method: "POST",
+        headers: { "x-twilio-signature": twilio.getExpectedTwilioSignature(AUTH_TOKEN, `${BASE}/twiml`, form) },
+        body: new URLSearchParams(form),
+      }).then((r) => r.text());
+    const otherApp = await askTwiml(appParams({ ApplicationSid: "AP" + "6".repeat(32), CallSid: "CA" + randomBytes(16).toString("hex") }));
+    check("refuses browser calls from another TwiML App", otherApp.includes("<Hangup/>") && !otherApp.includes("ConversationRelay"));
+    const twimlB = await askTwiml(appParams());
+    check(
+      "answers a browser call with an American drill, marked as from the browser",
+      twimlB.includes("<ConversationRelay ") && twimlB.includes('language="en-US"') &&
+        twimlB.includes('<Parameter name="scam" value="tech" />') && twimlB.includes(`<Parameter name="browser" value="${BROWSER_ID}" />`),
+      twimlB,
+    );
+    const replay = await askTwiml(appParams({ CallSid: "CA" + randomBytes(16).toString("hex") }));
+    check("each access token starts one drill only", replay.includes("already been used") && !replay.includes("ConversationRelay"), replay);
+    const secondB = await browserCall({});
+    check("browser drills count against the per-browser limit", secondB.status === 429, `status ${secondB.status}`);
+
+    // The drill itself: the code and the scorecard link go to the page, never by text.
+    const relayB = twimlB.match(/url="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&");
+    const watchParam = twimlB.match(/<Parameter name="watch" value="([^"]+)"/)?.[1];
+    const wsB = new WebSocket(relayB);
+    const gotB = [];
+    wsB.on("message", (d) => gotB.push(JSON.parse(String(d))));
+    await new Promise((r, j) => {
+      wsB.on("open", r);
+      wsB.on("error", j);
+    });
+    const smsBefore = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).length;
+    wsB.send(JSON.stringify({ type: "setup", sessionId: "VXB", callSid: sidB, from: `client:${identity}`, to: "", direction: "inbound", customParameters: { scam: "tech", browser: BROWSER_ID, region: "US", watch: watchParam } }));
+    for (let i = 0; i < 80 && !gotB.some((m) => m.type === "text" && m.last); i++) await sleep(50);
+    check("speaks in the American voice", gotB[0]?.type === "config" && gotB[0].language?.voice === "21m00Tcm4TlvDq8ikWAM-flash_v2_5-1.0_0.4_0.8");
+    wsB.send(JSON.stringify({ type: "prompt", voicePrompt: "Oh no, what's wrong with my router?", lang: "en-US", last: true }));
+    let statusB;
+    for (let i = 0; i < 60 && !statusB?.codeText; i++) {
+      await sleep(100);
+      statusB = (await (await fetch(watchB)).json()).status;
+    }
+    check("shows the practice code on the page", statusB?.stage === "code" && /\d{6}/.test(statusB?.codeText ?? "") && statusB?.codeTextSent === false, JSON.stringify(statusB));
+    wsB.close(1000);
+    for (let i = 0; i < 60 && !statusB?.scorecardUrl; i++) {
+      await sleep(100);
+      statusB = (await (await fetch(watchB)).json()).status;
+    }
+    check("puts the scorecard link on the page after hang-up", statusB?.stage === "ended" && /\/s\/[A-Za-z0-9_-]{22}$/.test(statusB?.scorecardUrl ?? ""), JSON.stringify(statusB));
+    check("never texts anyone during a browser drill", twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).length === smsBefore);
+    check("remembers browser callers only in Scam Gym's own store", !twilioRequests.some((r) => r.path.includes("/Profiles/Lookup") && r.raw.includes(BROWSER_ID)));
+  }
 
   const smsPost = () => post("/test-sms", { to: "+447700900555", code: "SECOND-CODE-99" });
   const testSms = await smsPost();

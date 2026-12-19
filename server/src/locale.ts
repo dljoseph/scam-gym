@@ -199,8 +199,9 @@ export function regionFor(phoneNumber: string): Region {
   return phoneNumber.startsWith("+1") ? "US" : "GB";
 }
 
-export function localeFor(phoneNumber: string): Locale {
-  return LOCALES[regionFor(phoneNumber)];
+/** The caller's locale: from their number, or the country a browser caller chose. */
+export function localeFor(phoneNumber: string, region?: Region): Locale {
+  return LOCALES[region ?? regionFor(phoneNumber)];
 }
 
 /** The bank drill: a small test charge, then a big payment on hold. */
