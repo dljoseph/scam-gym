@@ -1,5 +1,5 @@
 // The three drills Scam Gym can run, and everything that differs between
-// them: who Sophie claims to be, her story, how she frames the code she texts,
+// them: who Julie claims to be, her story, how she frames the code she texts,
 // and what the coach and the scorecard teach afterwards.
 //
 // Each drill copies a common phone scam that UK Finance, Action Fraud, Ofcom
@@ -8,17 +8,17 @@
 // the caller read out the code?) rather than the model's opinion.
 //
 // No drill names a real bank, courier, internet provider or tech company:
-// Sophie only ever says "your bank", "the delivery team" or "your broadband
+// Julie only ever says "your bank", "the delivery team" or "your broadband
 // provider". Well-known shops appear only as the place a payment was made or a
 // parcel was ordered from.
 
 import type { BankScenario, Locale, ParcelScenario, ScamType, Scenario, TechScenario } from "./locale";
 
-export const SCAMMER_NAME = "Sophie";
+export const SCAMMER_NAME = "Julie";
 
 export interface ScamScript {
   type: ScamType;
-  /** Sophie's scripted first line: no model round trip before she speaks. */
+  /** Julie's scripted first line: no model round trip before she speaks. */
   opening: string;
   /** Who she says she is, and her story, as bullet lines for her prompt. */
   story: string;

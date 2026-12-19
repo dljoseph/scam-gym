@@ -9,7 +9,7 @@ Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio
 ## How a drill works
 
 1. You ring the Scam Gym number, or tap **Call me** on the web page. A short intro says a drill is starting.
-2. Sophie, the scam caller, rings with one of three common scams (a surprise, unless you pick one):
+2. Julie, the scam caller, rings with one of three common scams (a surprise, unless you pick one):
    - **Bank fraud team:** a £1 "test" charge, then a bigger payment on hold at a shop you'll recognise, such as Amazon. She needs a code to "verify your identity".
    - **Parcel delivery fee:** your parcel from a familiar shop is held up by a £1.45 redelivery fee or customs charge. She "can't take card details over the phone", so she needs the code your "bank" texts to approve it.
    - **Fake tech support:** hackers have got into your router, and your broadband will be cut off within the hour unless she connects remotely with an access code.
@@ -35,7 +35,7 @@ The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API.
 ## Safety guardrails
 
 - No real bank, courier, internet provider or tech company is ever named or imitated. Well-known shops appear only as the place a payment was made or a parcel was ordered from.
-- Sophie never asks you to click a link, visit a website, or download or install anything: the only thing she asks for is the drill's own code.
+- Julie never asks you to click a link, visit a website, or download or install anything: the only thing she asks for is the drill's own code.
 - It never asks for or stores real card numbers, PINs or passwords. Spoken digits are redacted from logs and from the scorecard.
 - The scorecard page has an unguessable link, no login, no phone number on it, and deletes itself after 30 days.
 - Scam scripts follow patterns already published in public fraud-awareness guidance.

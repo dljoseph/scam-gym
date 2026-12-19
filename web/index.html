@@ -229,7 +229,7 @@
       <span class="badge"><span class="dot"></span>Twilio Voice AI Hackathon · Track 2</span>
       <h1 class="wordmark display">Scam <span>Gym</span></h1>
       <p class="tagline">Spar with an AI scammer. <em>Learn to hang up.</em></p>
-      <p class="lede">Sophie, a friendly and very convincing scam caller, rings your real phone. She texts you a code and talks you towards reading it out. Hold your ground, and a coach steps in to show you every trick she used.</p>
+      <p class="lede">Julie, a friendly and very convincing scam caller, rings your real phone. She texts you a code and talks you towards reading it out. Hold your ground, and a coach steps in to show you every trick she used.</p>
       <div class="cta">
         <a class="btn btn-red btn-big" href="#try">Step into the ring</a>
         <a class="btn btn-ghost" href="#rounds">How a drill works</a>
@@ -246,7 +246,7 @@
     <div class="wrap">
       <p class="kicker">Try a drill</p>
       <h2 class="title display" id="try-title">Step into <em>the ring</em></h2>
-      <p class="intro">Pick a scam, give us your number, and Sophie rings within seconds. This page follows the call live, round by round.</p>
+      <p class="intro">Pick a scam, give us your number, and Julie rings within seconds. This page follows the call live, round by round.</p>
       <div class="ring">
         <div class="try">
           <div>
@@ -287,7 +287,7 @@
               <div><button class="btn-red btn-big" type="submit" id="call-btn">🥊 Call me now</button></div>
               <p class="error" id="call-error" role="alert"></p>
               <div class="alt note">
-                Or ring Sophie yourself (random scam): <a class="num" id="drill-number" href="#">+1 779 204 7816</a><br>
+                Or ring Julie yourself (random scam): <a class="num" id="drill-number" href="#">+1 779 204 7816</a><br>
                 <span class="small"><span id="per-day">3</span> drills per phone number a day. Calls end after 10 minutes. Nothing you say is kept after the call, apart from your private scorecard with numbers and codes blanked out.</span>
               </div>
             </form>
@@ -306,7 +306,7 @@
                 <div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <ul class="steps" id="steps">
                   <li data-step="ringing">Ringing your phone</li>
-                  <li data-step="scam">Sophie's on the line</li>
+                  <li data-step="scam">Julie's on the line</li>
                   <li data-step="code">She texts you a code</li>
                   <li data-step="coach">Your coach takes over</li>
                   <li data-step="ended">Scorecard ready</li>
@@ -336,9 +336,9 @@
     <div class="wrap">
       <p class="kicker">How a drill works</p>
       <h2 class="title display">Four <em>rounds</em></h2>
-      <p class="intro">Every drill is a real phone call. Sophie listens and reacts to whatever you say, and you can talk over her at any moment.</p>
+      <p class="intro">Every drill is a real phone call. Julie listens and reacts to whatever you say, and you can talk over her at any moment.</p>
       <div class="rounds">
-        <div class="round"><div class="tag">Round 1</div><h3>The call</h3><p>Sophie rings as <b>"your bank's fraud team"</b>, a <b>delivery company</b> chasing a fee, or <b>internet tech support</b>. Friendly, plausible and in a hurry.</p></div>
+        <div class="round"><div class="tag">Round 1</div><h3>The call</h3><p>Julie rings as <b>"your bank's fraud team"</b>, a <b>delivery company</b> chasing a fee, or <b>internet tech support</b>. Friendly, plausible and in a hurry.</p></div>
         <div class="round"><div class="tag">Round 2</div><h3>The code</h3><p>Mid-call she <b>texts you a code</b> and pushes you to read it back, "just to verify it's you".</p></div>
         <div class="round"><div class="tag">Round 3</div><h3>Your move</h3><p>Read the code out and you lose. <b>Refuse or hang up</b> and you win. The server checks, not the AI.</p></div>
         <div class="round win"><div class="tag">Round 4</div><h3>The debrief</h3><p>A friendly <b>coach</b> takes over the same call, walks through the red flags, and sends you a private <b>scorecard</b>.</p></div>
@@ -392,7 +392,7 @@
       </div>
       <div class="panel">
         <h3>How it's built</h3>
-        <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the call, speech recognition, voices and turn-taking. Claude plays Sophie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in its own Cloudflare Durable Object, which streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
+        <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the call, speech recognition, voices and turn-taking. Claude plays Julie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in its own Cloudflare Durable Object, which streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
         <div class="stackchips"><span>Twilio Conversation Relay</span><span>Claude</span><span>ElevenLabs voices</span><span>Deepgram</span><span>Cloudflare Workers</span></div>
       </div>
     </div>
@@ -594,7 +594,7 @@
       what.textContent = s.stage === "calling" ? "Placing the call…" : "Ringing your phone now. Pick up!";
     } else if (s.stage === "answered" || s.stage === "scam" || s.stage === "code") {
       avatar.textContent = "S"; avatar.classList.add("live");
-      who.textContent = "Sophie";
+      who.textContent = "Julie";
       what.textContent = s.stage === "code" ? "She's sent you a code. Will you read it out?" : "On the line. Stay sharp.";
     } else if (s.stage === "coach") {
       avatar.textContent = "C"; avatar.classList.add("coach");

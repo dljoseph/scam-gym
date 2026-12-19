@@ -146,7 +146,7 @@ describe("choosing the drill", () => {
         for (let i = 0; i < 6; i++) {
           const script = scamScript(LOCALES[region], pickScenario(LOCALES[region], () => i / 6, type));
           expect(script.type).toBe(type);
-          expect(script.opening).toMatch(/^Hello, this is Sophie/);
+          expect(script.opening).toMatch(/^Hello, this is Julie/);
           expect(script.codeText("123456")).toContain("123456");
           expect(script.codeText("123456")).toMatch(/^Scam Gym practice drill/);
           for (const text of [script.opening, script.story, script.coachStory, script.rule, script.ruleWritten, script.checkWritten]) {
