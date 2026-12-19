@@ -116,6 +116,8 @@ const vars = {
   CALLS_PER_NUMBER_PER_DAY: "1",
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
   TESTER_CODES: "E2E-TESTER-CODE",
+  // Hold the code text only briefly, so the run stays quick.
+  MAX_CODE_DELAY_MS: "1500",
   WRONG_CODES_PER_DAY: "4",
   CALLER_MEMORY_KEY: "e2e-memory-key",
   // Drills from the browser: a TwiML App and an API key to sign access tokens.

@@ -94,6 +94,7 @@ async function main() {
     maxCallSeconds: 600,
     maxScamTurns: 1000,
     refusalTurns: 1,
+    maxCodeDelayMs: 0,
   };
 
   const results: Record<string, number[]> = { setup: [], prompt_text: [], prompt_with_tool: [], coach_handover: [], interrupt: [], hangup: [] };

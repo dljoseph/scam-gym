@@ -81,6 +81,9 @@
     // Julie keeps pushing for this many caller turns after the code text
     // before she can give up on a refusal ("stop" always ends it at once).
     "REFUSAL_TURNS": "3",
+    // The code text waits (up to this long) until Julie has finished saying
+    // she's sending it, so it doesn't arrive before her words.
+    "MAX_CODE_DELAY_MS": "12000",
     // Guard rails for "Call me" and inbound calls (which share the counts):
     // drills a number a day, and drills a day in total (about $0.60 each).
     "ALLOWED_DIAL_PREFIXES": "+1,+44",

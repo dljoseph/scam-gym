@@ -25,6 +25,7 @@ export const TEST_SETTINGS: Settings = {
   maxScamTurns: 14,
   // One turn keeps most tests short; the push-back tests set 3, as live.
   refusalTurns: 1,
+  maxCodeDelayMs: 12000,
   memoryDays: 90,
 };
 
@@ -57,6 +58,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
   const sent: Record<string, any>[] = [];
   const sms: { to: string; body: string }[] = [];
   const hangups: number[] = [];
+  const sleeps: number[] = [];
   const logs: { event: string; data?: Record<string, unknown> }[] = [];
   const scorecards: ScorecardRecord[] = [];
   const reports: Report[] = [];
@@ -83,6 +85,10 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
       },
       scheduleHangup: async (ms) => {
         hangups.push(ms);
+      },
+      // Waits return at once; the test sees how long each would have been.
+      sleep: async (ms) => {
+        sleeps.push(ms);
       },
       now: () => Date.now(),
       random: options.random,
@@ -132,6 +138,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
     sent,
     sms,
     hangups,
+    sleeps,
     logs,
     scorecards,
     reports,

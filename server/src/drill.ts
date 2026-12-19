@@ -109,6 +109,8 @@ export interface DrillDeps {
   memoryDays?: number;
   /** Optional: each drill's playbook of recent lessons (lessons.ts). Without it, nothing is learned. */
   lessons?: LessonsPort;
+  /** Optional: wait (tests pass one that returns at once). Default: a timer. */
+  sleep?(ms: number): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -180,6 +182,8 @@ export class Drill {
   private state?: DrillState;
   private turnSeq = 0;
   private abortController?: AbortController;
+  /** When the caller will have heard everything sent so far (an estimate, ms since epoch). */
+  private speechEndsAt = 0;
   private activeTurn?: Promise<void>;
   private lastFiller?: string;
 
@@ -272,6 +276,34 @@ export class Drill {
 
   private speak(token: string, last: boolean): void {
     this.send({ type: "text", token, last });
+    if (token) {
+      // Text reaches Twilio far faster than it is spoken: keep a running
+      // estimate of when the caller will have heard everything sent so far.
+      const now = this.deps.now();
+      this.speechEndsAt = Math.max(this.speechEndsAt, now + TTS_START_MS) + (token.length / SPOKEN_CHARS_PER_SECOND) * 1000;
+    }
+  }
+
+  /**
+   * Waits until the caller has heard what was sent so far (at most `maxMs`),
+   * so the code text doesn't arrive before Julie has said she's sending it.
+   * An interruption (the caller talking over her) ends the wait at once.
+   */
+  private async waitForSpeech(maxMs: number, leadMs: number): Promise<void> {
+    const wait = Math.min(this.speechEndsAt - this.deps.now() - leadMs, maxMs);
+    if (wait <= 0) return;
+    this.deps.log("code.held", { ms: Math.round(wait) });
+    const signal = this.abortController?.signal;
+    if (signal?.aborted) return;
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        signal?.removeEventListener("abort", done);
+        resolve();
+      };
+      signal?.addEventListener("abort", done);
+      void sleep(wait).then(done);
+    });
   }
 
   private switchVoice(s: DrillState, role: "scammer" | "coach"): void {
@@ -372,8 +404,10 @@ export class Drill {
     const text = (msg.voicePrompt ?? "").trim();
     if (!text) return;
 
-    // A new caller turn supersedes whatever we were still generating.
+    // A new caller turn supersedes whatever we were still generating, and by
+    // now they have heard (or talked over) everything we'd said.
     this.cancelTurn();
+    this.speechEndsAt = 0;
     if (this.activeTurn) await this.activeTurn.catch(() => undefined);
 
     s.transcript.push({ t: this.elapsed(s), who: "caller", text });
@@ -399,6 +433,7 @@ export class Drill {
     const s = await this.loadState();
     if (!s) return;
     this.cancelTurn();
+    this.speechEndsAt = 0; // Twilio stops speaking when the caller talks over it
     const heard = (msg.utteranceUntilInterrupt ?? "").trim();
     // Keep the history append-only: note what was actually heard and send it
     // with the caller's next turn, rather than editing earlier messages.
@@ -677,6 +712,11 @@ export class Drill {
         const locale = localeFor(s.callerNumber, s.region);
         const script = scamScript(locale, (s.scenario ??= pickScenario(locale, this.deps.random)));
         const codeText = script.codeText(code);
+        // Julie usually says "I'm sending you a code now" just before this
+        // tool, but her words take seconds to speak, so hold the text until
+        // she has said them (a real text takes a moment to arrive, so a phone
+        // gets it a little sooner).
+        await this.waitForSpeech(this.deps.settings.maxCodeDelayMs, s.browser ? 0 : SMS_LEAD_MS);
         // A browser drill has no phone: the page shows the text instead, as if it had arrived.
         const sms = s.browser ? { ok: true, status: 0 } : await this.deps.sendSms(s.callerNumber, codeText);
         s.codeSentAt = this.deps.now();
@@ -952,6 +992,13 @@ export function transcriptText(s: DrillState): string {
 }
 
 /** Rough time for TTS to say the text, so we don't hang up mid-goodbye. */
+/** Roughly how fast the voices speak, in characters a second. */
+const SPOKEN_CHARS_PER_SECOND = 14;
+/** Roughly how long text-to-speech takes to start speaking new text. */
+const TTS_START_MS = 400;
+/** Roughly how long a text takes to reach a phone. */
+const SMS_LEAD_MS = 1500;
+
 export function speechDurationMs(text: string): number {
-  return 1500 + Math.round((text.length / 14) * 1000);
+  return 1500 + Math.round((text.length / SPOKEN_CHARS_PER_SECOND) * 1000);
 }
