@@ -12,7 +12,7 @@ A phone line where people practise spotting scam calls. Julie, an AI scam caller
 |---|---|
 | `agent/` | **The agent itself**, as Markdown: `identity/` (Scam Gym and its rules, Julie, Sam, how they speak, who the callers are), `skills/` (each drill, the debrief, the scorecard review), `tools/` (what Julie and Sam can call, and the MCP servers for development), `memory/` (what is kept, for how long, why). Start with `agent/README.md` |
 | `server/` | The call server (TypeScript on Cloudflare Workers and Durable Objects). It bundles `agent/` at build time and builds every prompt from it. `server/README.md` covers setup, tests and deployment |
-| `web/` | The try-it page judges and testers use to get a call |
+| `web/` | The try-it page judges and testers use to get a call, served by the call server at scamgym.app |
 | `docs/` | Architecture, and the documentation pack for judges (`docs/pack/`, with its PDF build) |
 
 ## Start of every session
@@ -61,6 +61,5 @@ CI runs the same on every pull request that touches `server/` or `agent/`.
 
 ## Git and deployment
 
-- `main` is live: Cloudflare Workers Builds deploys `server/` from `main` within a minute, including any change to `agent/`. Work on a branch and open a pull request; merge only with the maintainer's approval.
+- `main` is live: Cloudflare Workers Builds deploys `server/` from `main` within a minute, including any change to `agent/` or to the try-it page in `web/`, which the same Worker serves at [scamgym.app](https://scamgym.app/). Work on a branch and open a pull request; merge only with the maintainer's approval.
 - Never force-push `main` or rewrite pushed history without the maintainer's explicit go-ahead.
-- The try-it page (`web/index.html`) is uploaded to its host by hand; a merge doesn't update it.

@@ -10,6 +10,13 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "minify": true,
+  // The Worker keeps its workers.dev address. Scam Gym's own domain,
+  // scamgym.app, is attached in the Cloudflare dashboard (Settings > Domains
+  // & Routes), so a copy of this project deploys without it.
+  "workers_dev": true,
+  // The try-it page (../web) is served as static files from the same address;
+  // every other path goes to the Worker.
+  "assets": { "directory": "../web" },
   // The agent's Markdown files (../agent) are bundled as text, so the server
   // reads Julie, Sam, the drills and the tools from the files themselves.
   "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
@@ -45,7 +52,7 @@
     "FILLER_AFTER_MS": "1000",
     // Scorecard pages: links in the end-of-call text point here, and each
     // page deletes itself after SCORECARD_DAYS.
-    "PUBLIC_BASE_URL": "https://scam-gym.darren-lee-joseph.workers.dev",
+    "PUBLIC_BASE_URL": "https://scamgym.app",
     "SCORECARD_DAYS": "30",
     "CLAUDE_EFFORT": "low",
     // ElevenLabs voice IDs. Coach: Twilio's default en-GB voice.
@@ -69,7 +76,9 @@
     "CALLS_PER_NUMBER_PER_DAY": "3",
     "CALLS_PER_DAY": "25",
     "WRONG_CODES_PER_DAY": "10",
-    "ALLOWED_ORIGINS": "https://renowned-antiquewhite-penguin-76.hostingersite.com",
+    // Other sites allowed to call the API from a browser. The first is also
+    // the "Scam Gym" link on scorecard pages.
+    "ALLOWED_ORIGINS": "https://scamgym.app,https://www.scamgym.app,https://renowned-antiquewhite-penguin-76.hostingersite.com",
     "VALIDATE_TWILIO_SIGNATURES": "true",
     // Returning callers: what Scam Gym remembers (agent/memory/README.md) is
     // kept this many days after their latest drill. Memory is on only while the

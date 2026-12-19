@@ -7,6 +7,8 @@
 <meta name="description" content="Scam Gym rings you with a convincing AI scam caller on a real phone call, then a coach debriefs you. Practise saying no before the real thing rings.">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#031536">
+<link rel="canonical" href="https://scamgym.app/">
+<meta property="og:url" content="https://scamgym.app/">
 <meta property="og:title" content="Scam Gym: spar with an AI scammer, learn to hang up">
 <meta property="og:description" content="A convincing AI scam caller rings your real phone. Refuse to read out the code, then get coached on the red flags.">
 <meta property="og:image" content="https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@eec4116b6a6d52dd68bf0747617263be338a03b4/web/img/og.jpg">
@@ -409,8 +411,10 @@
 <script>
 (() => {
   "use strict";
-  // The call server. For local testing only, ?api=http://127.0.0.1:8787 points the page at a local Worker.
-  let API = "https://scam-gym.darren-lee-joseph.workers.dev";
+  // The call server serves this page too, so its API is on the same address.
+  // A copy of the page kept anywhere else talks to scamgym.app.
+  // For local testing only, ?api=http://127.0.0.1:8787 points the page at a local Worker.
+  let API = /(^|\.)scamgym\.app$|\.workers\.dev$|^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? "" : "https://scamgym.app";
   const apiParam = new URLSearchParams(location.search).get("api");
   if (apiParam && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(apiParam)) API = apiParam;
 

@@ -12,6 +12,10 @@
 //   POST /lessons What each drill's playbook has learned so far (needs the access code).
 //   GET  /s/:id   A caller's scorecard page (private link from the end-of-call text).
 //   GET  /health  Liveness check.
+//
+// The try-it page (../web) is served as static files before the Worker runs
+// (the "assets" entry in wrangler.jsonc), so GET / never reaches this code
+// when deployed.
 
 import { settings, voiceFor, type Env } from "./env";
 import { checkAccessCode, visitorKey } from "./gate";
