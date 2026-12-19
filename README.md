@@ -7,7 +7,7 @@ Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio
 ## Try it
 
 - **Ring it:** call **+1 779 204 7816** from any phone. You get one of the three drills at random. (From outside the US, your normal international call rate applies.)
-- **Or get a call:** open the [scamgym.app](https://scamgym.app/), pick a scam, enter your number and Scam Gym rings you within seconds. The page follows the call live, round by round, and shows the practice code too, in case texts can't reach your phone. Judges: the access code is in the testing instructions on Devpost.
+- **Or get a call:** open [scamgym.app](https://scamgym.app/), pick a scam, enter your number and Scam Gym rings you within seconds. The page follows the call live, round by round, and shows the practice code too, in case texts can't reach your phone. Judges: the access code is in the testing instructions on Devpost.
 
 Every drill is a real phone call, and you can hang up at any time.
 
