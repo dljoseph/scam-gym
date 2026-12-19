@@ -15,6 +15,7 @@
 import { settings, voiceFor, type Env } from "./env";
 import { checkAccessCode, visitorKey } from "./gate";
 import type { CallLimiter } from "./limiter";
+import { isDiallable } from "./dial";
 import { isScamType, localeFor, pickScenario } from "./locale";
 import { scamScript } from "./scams";
 import { WELCOME_GREETING } from "./prompts";
@@ -208,6 +209,9 @@ function readNumber(body: Record<string, unknown>, env: Env): { to: string; scam
   const prefixes = (env.ALLOWED_DIAL_PREFIXES ?? "+1,+44").split(",").map((p) => p.trim()).filter(Boolean);
   if (!prefixes.some((p) => to.startsWith(p))) {
     return { error: "Sorry, Scam Gym can't call that country yet." };
+  }
+  if (!isDiallable(to)) {
+    return { error: "Sorry, Scam Gym can only ring US and Canadian numbers, or UK mobiles and landlines." };
   }
   return isScamType(scam) ? { to, scam } : { to };
 }
