@@ -412,7 +412,8 @@ describe("scenarios", () => {
   it("never takes the test charge from the same shop as the big payment", () => {
     for (const region of ["GB", "US"] as const) {
       for (let i = 0; i < 50; i++) {
-        const sc = pickScenario(LOCALES[region], () => i / 50);
+        const sc = pickScenario(LOCALES[region], () => i / 50, "bank");
+        if (sc.type !== "bank") throw new Error("expected a bank drill");
         expect(sc.charge.merchant).not.toContain(sc.testMerchant);
       }
     }

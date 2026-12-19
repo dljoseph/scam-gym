@@ -4,7 +4,7 @@
 // transcript are redacted. Each record deletes itself (see scorecard-store.ts).
 
 import type { Moment } from "./analysis";
-import type { Region } from "./locale";
+import type { Region, ScamType } from "./locale";
 import type { DrillOutcome } from "./prompts";
 
 export interface ScorecardRecord {
@@ -16,11 +16,38 @@ export interface ScorecardRecord {
   headline: string;
   tip: string;
   safeHelp: string;
+  /** The drill's rule to remember and what to do instead (bank wording if missing, from before PR 11). */
+  rule?: string;
+  check?: string;
   seconds: number;
-  story?: { testCharge: string; testMerchant: string; amount: string; merchant: string; item: string; season?: string };
+  story?: ScorecardStory;
   moments: Moment[];
   /** The drill itself (scammer and caller), redacted. */
   transcript: { t: number; who: "caller" | "scammer"; text: string }[];
+}
+
+/** The story Sophie told, for the page's story card. Records without `scam` are bank drills. */
+export type ScorecardStory =
+  | { scam?: "bank"; testCharge: string; testMerchant: string; amount: string; merchant: string; item: string; season?: string }
+  | { scam: "parcel"; parcelWord: string; shop: string; fee: string; feeName: string; feeWhy: string; season?: string }
+  | { scam: "tech"; provider: string; service: string; problem: string; season?: string };
+
+const BANK_RULE = "A real bank will never ask you to read out a code from a text message.";
+const BANK_CHECK = "If you're in any doubt, hang up and call the number on the back of your card, ideally from a different phone.";
+
+function storyHtml(story: ScorecardStory): string {
+  const season = story.season ? ` And she used the time of year: ${esc(story.season)}.` : "";
+  switch (story.scam) {
+    case "parcel":
+      return `<p>She said she was from <strong>"the delivery team"</strong>, and never named a company. She claimed your ${esc(story.parcelWord)} from <strong>${esc(story.shop)}</strong> was held up by an unpaid <strong>${esc(story.fee)} ${esc(story.feeName)}</strong>, because ${esc(story.feeWhy)}, and that a code texted to you would approve the fee from the card you used for the order.${season}</p>
+  <p class="small">None of it was real. ${esc(story.shop)} had nothing to do with it: scammers name familiar shops because most people are expecting a delivery. In a real scam, that code approves a payment far bigger than the fee, or adds your card to the scammer's phone.</p>`;
+    case "tech":
+      return `<p>She said she was from <strong>"the technical support team at ${esc(story.provider)}"</strong>, and never said which. She claimed <strong>${esc(story.problem)}</strong>, and that your ${esc(story.service)} would be cut off within the hour unless you read out a code so she could connect remotely and fix it.${season}</p>
+  <p class="small">None of it was real. In a real scam, a remote access code, or an app you're talked into installing, hands a stranger control of your computer, and often your online banking.</p>`;
+    default:
+      return `<p>She said she was from <strong>"the fraud prevention team at your bank"</strong>, and never said which bank. She claimed there had been a <strong>${esc(story.testCharge)} test charge at ${esc(story.testMerchant)}</strong>, then a <strong>${esc(story.amount)} payment at ${esc(story.merchant)}</strong> for ${esc(story.item)}, now on hold.${season}</p>
+  <p class="small">None of it was real. ${esc(story.merchant)} and ${esc(story.testMerchant)} had nothing to do with it: scammers name familiar shops because it makes the story believable.</p>`;
+  }
 }
 
 /** 22 URL-safe characters: 128 bits from the platform's CSPRNG. */
@@ -96,8 +123,7 @@ export function renderScorecardPage(r: ScorecardRecord, homeUrl?: string): strin
   const story = r.story
     ? `<section class="card story">
   <h2>The story Sophie told</h2>
-  <p>She said she was from <strong>"the fraud prevention team at your bank"</strong>, and never said which bank. She claimed there had been a <strong>${esc(r.story.testCharge)} test charge at ${esc(r.story.testMerchant)}</strong>, then a <strong>${esc(r.story.amount)} payment at ${esc(r.story.merchant)}</strong> for ${esc(r.story.item)}, now on hold.${r.story.season ? ` And she used the time of year: ${esc(r.story.season)}.` : ""}</p>
-  <p class="small">None of it was real. ${esc(r.story.merchant)} and ${esc(r.story.testMerchant)} had nothing to do with it: scammers name familiar shops because it makes the story believable.</p>
+  ${storyHtml(r.story)}
 </section>`
     : "";
 
@@ -138,7 +164,7 @@ ${rows.join("\n")}
   <section class="card remember">
     <h2>Remember</h2>
     ${r.tip ? `<p class="tip">${esc(r.tip)}</p>` : ""}
-    <p><strong>A real bank will never ask you to read out a code from a text message.</strong> If you're in any doubt, hang up and call the number on the back of your card, ideally from a different phone.</p>
+    <p><strong>${esc(r.rule ?? BANK_RULE)}</strong> ${esc(r.check ?? BANK_CHECK)}</p>
     <p>${esc(r.safeHelp)}</p>
   </section>
 

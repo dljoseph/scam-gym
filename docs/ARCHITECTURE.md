@@ -19,6 +19,8 @@ A drill is a single phone call with two characters on it: a scam caller, then a 
 
 As built (December 2026), two details differ from the plan above: the server itself, not Claude, detects a read-out code (Claude never sees it), and the scorecard is a private web page: after hang-up the server marks the red flags against the redacted transcript, stores it for 30 days in a `ScorecardStore` Durable Object, and texts the caller an unguessable link (`GET /s/:id`). The coach's `send_scorecard` tool supplies the headline and tip. The coach can also `end_call`.
 
+There are three drills: the bank fraud team, a parcel delivery fee and fake tech support (`server/src/scams.ts`). Each has its own opening line, story, code text, coaching rule and scorecard story card, localised for +44 and +1 callers. All three end with "read me the code we just texted you", so the win or loss is always the server's code check, never the model's judgement. The "Call me" trigger can choose one (`POST /call` with `scam`: `bank`, `parcel` or `tech`), which reaches the WebSocket as a Conversation Relay `<Parameter>`; inbound calls get one at random.
+
 ## Components
 
 | Component | Where it runs | Notes |
