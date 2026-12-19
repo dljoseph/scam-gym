@@ -13,7 +13,7 @@
   <text x="314" y="176" text-anchor="end" fill="#4a5578" font-size="12">2 × $0.056</text>
   <path d="M330 144 H491.0 a4 4 0 0 1 4 4 V174 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
   <text x="505.0" y="167" fill="#0b1530" font-size="15" font-weight="700">$0.11</text>
-  <text x="314" y="211" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Claude: Sophie, coach, scorecard</text>
+  <text x="314" y="211" text-anchor="end" fill="#0b1530" font-size="14" font-weight="600">Claude: Julie, coach, scorecard</text>
   <text x="314" y="228" text-anchor="end" fill="#4a5578" font-size="12">estimate</text>
   <path d="M330 196 H386.0 a4 4 0 0 1 4 4 V226 a4 4 0 0 1 -4 4 H330 z" fill="#18285a"/>
   <text x="400.0" y="219" fill="#0b1530" font-size="15" font-weight="700">$0.04</text>

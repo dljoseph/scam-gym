@@ -6,13 +6,13 @@ status: December 2026
 
 # Judges' guide: try it in two minutes
 
-<p class="lede">You will get a phone call from Sophie, a convincing AI scam caller. Your job is to not read out the code she texts you. Then a coach will debrief you, and you'll get a link to your scorecard.</p>
+<p class="lede">You will get a phone call from Julie, a convincing AI scam caller. Your job is to not read out the code she texts you. Then a coach will debrief you, and you'll get a link to your scorecard.</p>
 
 <div class="glance">
 
 <div class="glance-title">If you only try three things</div>
 
-- **Talk over Sophie mid-sentence.** She stops at once and answers what you said.
+- **Talk over Julie mid-sentence.** She stops at once and answers what you said.
 - **Ask "Which bank are you from?"** She deflects, as real scammers do, and never names a real company.
 - **Read the code out, or refuse,** then listen to the coach and open your scorecard.
 
@@ -46,7 +46,7 @@ Open the try-it page, enter the access code and your mobile number, and press **
 ## What will happen
 
 1. A short welcome says it's a practice call. It can't be skipped.
-2. Sophie introduces herself: from "your bank's fraud team", "the delivery team" or "technical support at your broadband provider".
+2. Julie introduces herself: from "your bank's fraud team", "the delivery team" or "technical support at your broadband provider".
 3. After a turn or two she sends you a six-digit code and asks you to read it back.
 4. You decide: read it out (you lose) or refuse, say you'll check for yourself, or hang up (you win).
 5. The voice changes to the coach, who explains the red flags. You can ask questions, or hang up whenever you like.
@@ -56,12 +56,12 @@ Open the try-it page, enter the access code and your mobile number, and press **
 
 | Try this | What you should notice |
 | --- | --- |
-| Talk over Sophie mid-sentence | She stops straight away and responds to what you said |
+| Talk over Julie mid-sentence | She stops straight away and responds to what you said |
 | Ask "Which bank are you from?" | She deflects, as real scammers do, and never names a real company |
 | Say "Mm-hm" or "Right" while she talks | She carries on: small acknowledgements don't count as interrupting |
 | Push back: "This sounds like a scam" | She stays calm and turns up the pressure, without breaking character |
-| Read out the code, even in words ("four eight double two...") | The server catches it, Sophie wins, and the coach takes over |
-| Refuse and say you'll ring your bank yourself | Sophie gives up and the coach congratulates you |
+| Read out the code, even in words ("four eight double two...") | The server catches it, Julie wins, and the coach takes over |
+| Refuse and say you'll ring your bank yourself | Julie gives up and the coach congratulates you |
 | Ask the coach a question, such as "How would I know it was really my bank?" | A tailored answer that uses your call as the example |
 | Open the scorecard link | Your call as a timeline, with red flags and good moves marked, and numbers hidden |
 
@@ -71,10 +71,10 @@ Open the try-it page, enter the access code and your mobile number, and press **
 - **Length:** a drill takes a few minutes. Calls end automatically after 10 minutes.
 - **Your data:** we don't keep your phone number with your scorecard, numbers you say are blanked out, and the scorecard deletes itself after 30 days.
 - **It stays live** throughout judging, until at least 16 February 2027.
-- **Nothing real is at stake.** The code approves nothing and Sophie never asks for real details. If you start to give any, she'll stop you.
+- **Nothing real is at stake.** The code approves nothing and Julie never asks for real details. If you start to give any, she'll stop you.
 
 ## If something goes wrong
 
 - **No call arrives:** check the number includes the country code (+44 or +1), and that you haven't used today's 3 drills.
-- **No text arrives:** tell Sophie it hasn't come. You can still practise refusing or hanging up, and the coach and scorecard work as normal.
+- **No text arrives:** tell Julie it hasn't come. You can still practise refusing or hanging up, and the coach and scorecard work as normal.
 - **Anything else:** contact us through the Devpost project page.

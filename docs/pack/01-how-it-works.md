@@ -7,14 +7,14 @@ date: December 2026
 
 # How Scam Gym works
 
-<p class="lede">Scam Gym rings you with a convincing AI scam caller called Sophie. Partway through the call she texts you a real one-time code and pushes you to read it back. Read it out and she wins. Refuse, say you'll check for yourself, or hang up, and you win. Then the voice changes to a friendly coach, who talks you through the red flags, and you get a text with a private link to your scorecard.</p>
+<p class="lede">Scam Gym rings you with a convincing AI scam caller called Julie. Partway through the call she texts you a real one-time code and pushes you to read it back. Read it out and she wins. Refuse, say you'll check for yourself, or hang up, and you win. Then the voice changes to a friendly coach, who talks you through the red flags, and you get a text with a private link to your scorecard.</p>
 
 <div class="glance">
 
 <div class="glance-title">At a glance</div>
 
 - **A fire drill for scam calls.** Practise saying no and hanging up, on a real phone, under real pressure, with nothing at stake.
-- **A real call, not a chatbot.** Sophie rings your phone, handles interruptions and objections, and texts you a real code.
+- **A real call, not a chatbot.** Julie rings your phone, handles interruptions and objections, and texts you a real code.
 - **A fair test.** Read the code out and she wins. **The server, not the AI, checks**, and Claude never sees the code.
 - **Two characters, one call.** The scammer hands over to a kind coach, then you get a private scorecard.
 - **Safe by design.** She never pretends to be a real company and only ever asks for a harmless practice code.
@@ -42,30 +42,30 @@ Scam Gym is for:
 
 ## What a drill feels like
 
-![A drill in six steps. The welcome can't be skipped, Sophie runs the scam, the server decides who won, and the coach and scorecard teach the lesson.](diagrams/drill-journey.svg)
+![A drill in six steps. The welcome can't be skipped, Julie runs the scam, the server decides who won, and the coach and scorecard teach the lesson.](diagrams/drill-journey.svg)
 
 1. **Welcome.** A calm voice says this is a practice call and that everything you are about to hear is fictional. You can't talk over it, so everyone hears it in full.
-2. **Sophie rings.** She runs one of three common scams (below). She is warm, quick and persistent. She handles objections, piles on urgency and talks over you, the way real scam callers do.
+2. **Julie rings.** She runs one of three common scams (below). She is warm, quick and persistent. She handles objections, piles on urgency and talks over you, the way real scam callers do.
 3. **The code.** She texts you a genuine six-digit code from "ScamGym" and asks you to read it back, "so the system can confirm it's really you".
-4. **The moment of truth.** If you read out the code, Sophie wins. If you refuse, say you'll ring your bank yourself, or hang up, you win.
+4. **The moment of truth.** If you read out the code, Julie wins. If you refuse, say you'll ring your bank yourself, or hang up, you win.
 5. **The coach.** On the same call, the voice changes. A friendly coach explains what just happened, points out the red flags using your own words, and gives you one rule to remember.
 6. **Your scorecard.** When you hang up, you get a text with a private link: the call as a timeline, with each red flag and each good move marked where it happened, plus tips and the right numbers to ring. The page deletes itself after 30 days.
 
 ### The three drills
 
-| Drill | Sophie's story | What she wants | The safe move |
+| Drill | Julie's story | What she wants | The safe move |
 | --- | --- | --- | --- |
 | Bank fraud team | A £1 "test" charge at a shop you know, then a big payment on hold. She must "verify your identity" to stop it. | The code "to verify it's you" | Hang up and ring the number on the back of your card |
 | Parcel delivery fee | Your parcel from a familiar shop is held up by a small redelivery or customs fee. She "can't take card details by phone". | The code "to approve the fee" | Check the tracking on the shop's own app or website |
 | Fake tech support | Hackers are in your router and your broadband will be cut off within the hour unless she connects remotely. | The code "for remote access" | Hang up and ring your provider yourself |
 
-Each drill is picked at random unless you choose one, and each is localised to your phone number: pounds, British English and "broadband" for a +44 number; dollars, American English and "internet service" for +1. Sophie also mentions the time of year (the Christmas run-up, the January sales), as real scammers do.
+Each drill is picked at random unless you choose one, and each is localised to your phone number: pounds, British English and "broadband" for a +44 number; dollars, American English and "internet service" for +1. Julie also mentions the time of year (the Christmas run-up, the January sales), as real scammers do.
 
-> **Our red line:** Sophie never claims to be a real bank, courier, broadband provider or any other company. She only ever says "your bank", "the delivery team" or "your broadband provider". She may mention a well-known shop as the place a payment was made, but never as the caller. The coach then points out that she never said who she was, which is a red flag in itself. The [safety document](03-safety-and-ethics.md) explains how we enforce this and how it follows Twilio's rules.
+> **Our red line:** Julie never claims to be a real bank, courier, broadband provider or any other company. She only ever says "your bank", "the delivery team" or "your broadband provider". She may mention a well-known shop as the place a payment was made, but never as the caller. The coach then points out that she never said who she was, which is a red flag in itself. The [safety document](03-safety-and-ethics.md) explains how we enforce this and how it follows Twilio's rules.
 
 ## The parts, and what each one does
 
-![The parts of Scam Gym. Twilio handles the phone call, the listening, the speaking and the texts. Our server on Cloudflare runs the drill. Claude writes what Sophie and the coach say.](diagrams/the-parts.svg)
+![The parts of Scam Gym. Twilio handles the phone call, the listening, the speaking and the texts. Our server on Cloudflare runs the drill. Claude writes what Julie and the coach say.](diagrams/the-parts.svg)
 
 <div class="cards">
 <div class="card teal">
@@ -110,7 +110,7 @@ A small program on Cloudflare Workers. Each call gets its own private "room" (a 
 
 ### Claude
 
-Writes every word Sophie and the coach say. Sophie is played by **Claude Haiku 5.5**, the fastest model, so she answers quickly. The coach is played by **Claude Sonnet 5.5**, which is better at careful explanation. After the call, Claude also marks the red flags on the transcript for the scorecard.
+Writes every word Julie and the coach say. Julie is played by **Claude Haiku 5.5**, the fastest model, so she answers quickly. The coach is played by **Claude Sonnet 5.5**, which is better at careful explanation. After the call, Claude also marks the red flags on the transcript for the scorecard.
 
 </div>
 <div class="card">
@@ -130,17 +130,17 @@ The thing that makes a voice agent feel human is speed. Every time you stop talk
 
 ![One turn of conversation. Your words travel as text, Claude's reply streams back word by word, and Twilio starts speaking as soon as the first words arrive.](diagrams/one-turn.svg)
 
-Two choices keep it fast. First, only **text** travels between Twilio and our server, never audio, so each message is tiny. Second, everything **streams**: Claude sends its reply a few words at a time, we pass each piece straight to Twilio, and **Twilio starts speaking the first words while Claude is still writing the rest.** Sophie's opening line and the coach's first line are written in advance, so they play with no wait at all.
+Two choices keep it fast. First, only **text** travels between Twilio and our server, never audio, so each message is tiny. Second, everything **streams**: Claude sends its reply a few words at a time, we pass each piece straight to Twilio, and **Twilio starts speaking the first words while Claude is still writing the rest.** Julie's opening line and the coach's first line are written in advance, so they play with no wait at all.
 
 ## How the server decides who won
 
-The win or loss is not left to the AI's opinion. When Sophie "sends the code", the server creates the code itself and texts it to you, and **Claude never sees it**. Then, on every turn, the server listens for those digits in what you say. It understands "four eight double two" as well as "4822". If it hears four or more of the code's digits in order, Sophie wins, whatever else is said. Hanging up always counts as a win. A firm refusal is recognised by Sophie, who then hands over to the coach, but she is not allowed to give up in the same breath as sending the code, so you always face the real pressure first.
+The win or loss is not left to the AI's opinion. When Julie "sends the code", the server creates the code itself and texts it to you, and **Claude never sees it**. Then, on every turn, the server listens for those digits in what you say. It understands "four eight double two" as well as "4822". If it hears four or more of the code's digits in order, Julie wins, whatever else is said. Hanging up always counts as a win. A firm refusal is recognised by Julie, who then hands over to the coach, but she is not allowed to give up in the same breath as sending the code, so you always face the real pressure first.
 
 <p class="pull">A loss is a fact the server checks, not the AI's opinion. No amount of clever talking, from you or from the AI, can change it.</p>
 
 ## Two characters, one call
 
-Sophie and the coach are on the same phone call. When the drill ends, the server tells Twilio to switch to the coach's voice (a Conversation Relay feature called dynamic configuration), plays a short scripted handover line, and gives the coach the transcript of the drill with every number blanked out. The coach then talks you through the red flags, answers your questions and says goodbye.
+Julie and the coach are on the same phone call. When the drill ends, the server tells Twilio to switch to the coach's voice (a Conversation Relay feature called dynamic configuration), plays a short scripted handover line, and gives the coach the transcript of the drill with every number blanked out. The coach then talks you through the red flags, answers your questions and says goodbye.
 
 ## After you hang up
 

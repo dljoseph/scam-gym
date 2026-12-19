@@ -32,10 +32,10 @@ Other cases are cheaper:
 
 | Model | Job | Price per million tokens (word pieces), in / out |
 | --- | --- | --- |
-| Claude Haiku 5.5 | Plays Sophie, then marks up the scorecard | $0.10 / $0.50 |
+| Claude Haiku 5.5 | Plays Julie, then marks up the scorecard | $0.10 / $0.50 |
 | Claude Sonnet 5.5 | Plays the coach | $2.00 / $10.00 |
 
-A drill is a few thousand tokens per reply, and most of each request is the same instructions and conversation as the previous one, which **prompt caching** serves at a fraction of the price. Sophie, who speaks most, runs on the cheapest model. We estimate 2 to 6 cents a drill.
+A drill is a few thousand tokens per reply, and most of each request is the same instructions and conversation as the previous one, which **prompt caching** serves at a fraction of the price. Julie, who speaks most, runs on the cheapest model. We estimate 2 to 6 cents a drill.
 
 ## Fixed monthly costs
 

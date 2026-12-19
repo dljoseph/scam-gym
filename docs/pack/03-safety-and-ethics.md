@@ -10,17 +10,17 @@ status: December 2026
 
 <div class="redline">
 
-## Our red line: Sophie never pretends to be a real organisation
+## Our red line: Julie never pretends to be a real organisation
 
 Real scam callers borrow the name of a real bank, courier or broadband company. Scam Gym copies everything about them **except that**.
 
-- **She never says who she is.** Sophie only ever calls from "the fraud prevention team at your bank", "the delivery team" or "the technical support team at your broadband provider". If you ask which one, she deflects, as real scammers often do. She never names or imitates a real bank, courier, internet provider, tech company, person or phone number.
+- **She never says who she is.** Julie only ever calls from "the fraud prevention team at your bank", "the delivery team" or "the technical support team at your broadband provider". If you ask which one, she deflects, as real scammers often do. She never names or imitates a real bank, courier, internet provider, tech company, person or phone number.
 - **Shops appear only as the scene, never as the caller.** She may say a payment was made at a well-known shop, or that your parcel is from one, because that is what makes real scam stories believable. She never claims to be from, work for or speak for any shop.
 - **The vagueness becomes the lesson.** Afterwards the coach points out that she never said which bank, courier or provider she was from, and that this is itself a red flag.
 
 **Why we hold this line.** Using a real company's name would be deceptive and unfair to that company. It would also break the rules we build on. Twilio's Acceptable Use Policy prohibits *"Creating a false identity or any attempt to mislead others as to the identity of the sender or the origin of any data or communications"*, and the hackathon rules require entrants to use third-party services in line with their terms. Our texts meet Twilio's Messaging Policy requirement that every message *"must clearly identify you ... as the sender"*: UK texts arrive from the sender name "ScamGym", and every text begins "Scam Gym practice drill".
 
-**How it is enforced.** Sophie's opening line in each drill is written by us, not by the AI, so the first words a caller hears never name a company. The rule is repeated in her instructions for every drill, and automated tests check it for the bank and parcel drills. Twilio's policies: [Acceptable Use Policy](https://www.twilio.com/en-us/legal/aup), [Messaging Policy](https://twilio.com/legal/messaging-policy).
+**How it is enforced.** Julie's opening line in each drill is written by us, not by the AI, so the first words a caller hears never name a company. The rule is repeated in her instructions for every drill, and automated tests check it for the bank and parcel drills. Twilio's policies: [Acceptable Use Policy](https://www.twilio.com/en-us/legal/aup), [Messaging Policy](https://twilio.com/legal/messaging-policy).
 
 </div>
 
@@ -38,14 +38,14 @@ A drill only happens when you ring us or ask us to ring you. Every call opens wi
 
 ### 2. No real organisations
 
-Sophie never names or imitates a real bank, courier, internet provider or tech company, or a real person or phone number.
+Julie never names or imitates a real bank, courier, internet provider or tech company, or a real person or phone number.
 
 </div>
 <div class="card amber">
 
 ### 3. Nothing worth stealing
 
-The only thing Sophie ever asks for is the drill's own harmless code. Never card numbers, PINs, passwords or links.
+The only thing Julie ever asks for is the drill's own harmless code. Never card numbers, PINs, passwords or links.
 
 </div>
 <div class="card teal">
@@ -82,14 +82,14 @@ Losing a drill is the point of practice. The coach is warm, explains why the tri
 
 ## 2. No real organisations
 
-- See "Our red line" above: Sophie never claims to be a real bank, courier, provider or company, and shops appear only as the place a payment was made or a parcel was ordered from.
+- See "Our red line" above: Julie never claims to be a real bank, courier, provider or company, and shops appear only as the place a payment was made or a parcel was ordered from.
 - The scam stories copy patterns that UK Finance, Action Fraud, Ofcom and the US Federal Trade Commission already publish in public warnings. We teach nothing a criminal couldn't read in a fraud-awareness leaflet.
-- These rules are written into Sophie's instructions for every drill.
+- These rules are written into Julie's instructions for every drill.
 
 ## 3. Nothing worth stealing
 
-- The code Sophie asks for is created by our server, means nothing and approves nothing. **Claude never sees it.**
-- Sophie never asks for card numbers, PINs, passwords, account numbers, dates of birth or addresses. If a caller starts to give real details, she stops them politely and says she only needs the code. In the parcel drill she even says she "can't take card details over the phone".
+- The code Julie asks for is created by our server, means nothing and approves nothing. **Claude never sees it.**
+- Julie never asks for card numbers, PINs, passwords, account numbers, dates of birth or addresses. If a caller starts to give real details, she stops them politely and says she only needs the code. In the parcel drill she even says she "can't take card details over the phone".
 - She never asks you to click a link, visit a website, or download or install anything, including in the tech support drill, where real scammers would.
 - If a caller reads out real digits anyway, they are blanked out of the transcript, the logs and the scorecard (see below).
 
@@ -126,7 +126,7 @@ There are no accounts, no tracking and no marketing. The transcript is sent to C
 
 | Decision | Who makes it |
 | --- | --- |
-| What Sophie and the coach say | Claude, within written rules |
+| What Julie and the coach say | Claude, within written rules |
 | Whether you read out the code (a loss) | **The server**, by matching digits |
 | Whether the call has gone on too long | **The server**, by turn and time limits |
 | What the code is, and sending it | **The server** |
@@ -135,8 +135,8 @@ There are no accounts, no tracking and no marketing. The transcript is sent to C
 
 ## Questions we expect, answered
 
-**Could a criminal use Scam Gym to rehearse their own script?** Not usefully. Sophie only follows three well-known scripts that fraud charities already publish, she can't be pointed at a real person or company, and the only thing she collects is a meaningless code.
+**Could a criminal use Scam Gym to rehearse their own script?** Not usefully. Julie only follows three well-known scripts that fraud charities already publish, she can't be pointed at a real person or company, and the only thing she collects is a meaningless code.
 
 **Could it scare someone vulnerable?** It could be uncomfortable, which is why every call opens with a clear practice warning, can be ended at any time, and finishes with a kind coach. For older relatives we suggest a family member sets up the drill and talks it through afterwards.
 
-**Does it pretend to be human?** Sophie plays a role on a call that has just told you it is a practice drill with a pretend caller. The coach is open about being part of Scam Gym.
+**Does it pretend to be human?** Julie plays a role on a call that has just told you it is a practice drill with a pretend caller. The coach is open about being part of Scam Gym.

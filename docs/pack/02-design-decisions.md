@@ -16,7 +16,7 @@ layout: decisions
 - **Conversation Relay does the listening, speaking and turn-taking** (decision 3), so the call feels natural and our server only handles text.
 - **No dead air** (decision 4): replies stream word by word, opening lines are scripted, and a natural filler covers any slow reply.
 - **The server, not the AI, decides who won** (decision 6). Claude never sees the code.
-- **Sophie never pretends to be a real organisation** (decision 8), so the drill is realistic without deceiving anyone about who is calling.
+- **Julie never pretends to be a real organisation** (decision 8), so the drill is realistic without deceiving anyone about who is calling.
 
 </div>
 
@@ -30,7 +30,7 @@ Each decision is tagged with the judging criteria it serves most.
 
 **We chose:** a voice-first character (Track 2) whose job is to be convincing, so that you can practise beating her.
 
-**Why:** most voice agents try to help you. Sophie tries to trick you, and the "win" is hanging up on her. That turns a serious problem into a short, memorable game that people want to try again, and it tests the hardest thing a voice character can do: sound natural while under pushback. It also fits the phone perfectly, because the phone is where these scams happen.
+**Why:** most voice agents try to help you. Julie tries to trick you, and the "win" is hanging up on her. That turns a serious problem into a short, memorable game that people want to try again, and it tests the hardest thing a voice character can do: sound natural while under pushback. It also fits the phone perfectly, because the phone is where these scams happen.
 
 **What we gave up:** a scam caller needs careful guardrails (see the safety document), and some people will find the call uncomfortable. The welcome message and the kind coach are there for that.
 
@@ -38,7 +38,7 @@ Each decision is tagged with the judging criteria it serves most.
 
 <p class="crit">Design · Innovation</p>
 
-**We chose:** to end every drill the same way. Sophie texts you a real one-time code and asks for it back.
+**We chose:** to end every drill the same way. Julie texts you a real one-time code and asks for it back.
 
 **Why:** asking for a one-time code is the most common move in real phone scams, because the code approves a payment or a new device. It is a clear, fair test: you either read it out or you don't. It also lets the server, not the AI, decide the result (decision 6).
 
@@ -60,11 +60,11 @@ Each decision is tagged with the judging criteria it serves most.
 
 <p class="crit">Design · Technological implementation</p>
 
-**We chose:** to stream Claude's reply to Twilio a few words at a time; to script Sophie's opening line and the coach's first line; and to have Sophie say "Okay." or "Right." if her reply hasn't started within a second.
+**We chose:** to stream Claude's reply to Twilio a few words at a time; to script Julie's opening line and the coach's first line; and to have Julie say "Okay." or "Right." if her reply hasn't started within a second.
 
-**Why:** silence is what makes a voice bot feel like a bot. Streaming means Sophie starts speaking while Claude is still writing. The scripted lines play instantly. The filler covers the rare slow reply the way a real call-centre agent would. We also tuned turn detection to end your turn a little sooner than Twilio's defaults.
+**Why:** silence is what makes a voice bot feel like a bot. Streaming means Julie starts speaking while Claude is still writing. The scripted lines play instantly. The filler covers the rare slow reply the way a real call-centre agent would. We also tuned turn detection to end your turn a little sooner than Twilio's defaults.
 
-**What we gave up:** a little control. Sophie can't plan a long reply before she starts speaking, so her prompt asks for short, spoken sentences.
+**What we gave up:** a little control. Julie can't plan a long reply before she starts speaking, so her prompt asks for short, spoken sentences.
 
 
 ### 5. One call, two characters
@@ -85,17 +85,17 @@ Each decision is tagged with the judging criteria it serves most.
 
 **We chose:** to have the server create the code, text it, and listen for its digits in what you say. Claude never sees the code.
 
-**Why:** an AI judging its own game could be argued with, flattered or confused. A fixed check can't. It understands digits said in any way ("four eight double two"), and it means a loss is always a fact. We also stop Sophie giving up in the same breath as sending the code, so every caller faces the real pressure.
+**Why:** an AI judging its own game could be argued with, flattered or confused. A fixed check can't. It understands digits said in any way ("four eight double two"), and it means a loss is always a fact. We also stop Julie giving up in the same breath as sending the code, so every caller faces the real pressure.
 
-**What we gave up:** nothing much. A firm refusal still needs Sophie's judgement to end the drill, which is the right call: real scammers give up when you hold firm.
+**What we gave up:** nothing much. A firm refusal still needs Julie's judgement to end the drill, which is the right call: real scammers give up when you hold firm.
 
-### 7. Two Claude models: a fast one for Sophie, a careful one for the coach
+### 7. Two Claude models: a fast one for Julie, a careful one for the coach
 
 <p class="crit">Technological implementation · Design</p>
 
-**We chose:** Claude Haiku 5.5 for Sophie and Claude Sonnet 5.5 for the coach, with thinking turned off and the effort setting low for speed, and with prompt caching on.
+**We chose:** Claude Haiku 5.5 for Julie and Claude Sonnet 5.5 for the coach, with thinking turned off and the effort setting low for speed, and with prompt caching on.
 
-**Why:** Sophie's replies must start fast and stay short and in character, which is exactly what Haiku 5.5 is built for. The coach has a harder job: reading the whole transcript, picking out the moments that matter, and explaining kindly. Sonnet 5.5 does that better, and a slightly longer pause is natural for a coach. Caching the instructions and the growing conversation keeps both fast and cheap.
+**Why:** Julie's replies must start fast and stay short and in character, which is exactly what Haiku 5.5 is built for. The coach has a harder job: reading the whole transcript, picking out the moments that matter, and explaining kindly. Sonnet 5.5 does that better, and a slightly longer pause is natural for a coach. Caching the instructions and the growing conversation keeps both fast and cheap.
 
 **What we gave up:** two models to tune instead of one.
 
@@ -103,7 +103,7 @@ Each decision is tagged with the judging criteria it serves most.
 
 <p class="crit">Potential impact</p>
 
-**We chose:** Sophie never names a bank, courier, internet provider or tech company. She says "your bank" or "the delivery team". Well-known shops appear only as the place a payment was made or a parcel was ordered from.
+**We chose:** Julie never names a bank, courier, internet provider or tech company. She says "your bank" or "the delivery team". Well-known shops appear only as the place a payment was made or a parcel was ordered from.
 
 **Why:** impersonating a real organisation would be wrong, and could break trademark and impersonation rules. Real scammers often avoid naming the bank too, so it is realistic. Naming a familiar shop as the place of a purchase is what makes real scam stories believable, and teaching that trick is part of the lesson.
 
@@ -160,7 +160,7 @@ Each decision is tagged with the judging criteria it serves most.
 
 **We chose:** to test the call engine without making real calls: around 50 automated tests, a full end-to-end drill run through the real Cloudflare runtime against pretend versions of Twilio and Claude, and a script that measures the computing time of every message. They run on every change in GitHub Actions.
 
-**Why:** a phone demo that works once isn't enough when judges call at random times for weeks. Tests let us change Sophie's behaviour safely, and they cost nothing to run.
+**Why:** a phone demo that works once isn't enough when judges call at random times for weeks. Tests let us change Julie's behaviour safely, and they cost nothing to run.
 
 ## What we would do next
 
