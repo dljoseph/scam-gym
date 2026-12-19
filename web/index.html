@@ -3,222 +3,325 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scam Gym: spar with an AI scam caller</title>
-<meta name="description" content="Scam Gym rings you with a convincing AI scam caller, then a coach debriefs you. Practise hanging up before the real thing rings.">
+<title>Scam Gym: spar with an AI scammer, learn to hang up</title>
+<meta name="description" content="Scam Gym rings you with a convincing AI scam caller on a real phone call, then a coach debriefs you. Practise saying no before the real thing rings.">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#031536">
+<meta property="og:title" content="Scam Gym: spar with an AI scammer, learn to hang up">
+<meta property="og:description" content="A convincing AI scam caller rings your real phone. Refuse to read out the code, then get coached on the red flags.">
+<meta property="og:image" content="https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A5%8A%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/hero.webp" type="image/webp">
 <style>
   :root {
-    --navy:#0b1530; --navy2:#121f45; --navy3:#1a2a5a; --line:rgba(255,255,255,.09);
-    --red:#f22f46; --red-soft:rgba(242,47,70,.14); --teal:#2de2c4; --teal-soft:rgba(45,226,196,.12);
-    --amber:#ffc857; --ink:#e9edf7; --muted:#a9b3cc; --faint:#7d89a8;
-    --radius:16px;
+    --deep:#031536; --navy:#0b1530; --navy2:#111d42; --navy3:#1a2a5a; --line:rgba(255,255,255,.09);
+    --red:#f22f46; --red-hot:#ff4a5f; --red-soft:rgba(242,47,70,.14); --teal:#2de2c4; --teal-soft:rgba(45,226,196,.12);
+    --ink:#eef1f9; --muted:#aab4cd; --faint:#7d89a8; --radius:18px;
+    --display:"Anton","Impact","Haettenschweiler","Arial Narrow Bold",sans-serif;
   }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
-  body { margin:0; min-height:100vh; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:radial-gradient(1200px 600px at 80% -10%,#1d2d63 0%,var(--navy) 60%) fixed,var(--navy); color:var(--ink); line-height:1.55; }
-  main { max-width:1040px; margin:0 auto; padding:48px 24px 80px; }
+  body { margin:0; min-height:100vh; font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--navy); color:var(--ink); line-height:1.55; overflow-x:hidden; }
+  /* Comic halftone over the whole page, like the artwork */
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:5; opacity:.045;
+    background-image:radial-gradient(rgba(255,255,255,.9) 1px, transparent 1.4px); background-size:7px 7px; }
+  main, header, footer { position:relative; z-index:1; }
   a { color:var(--teal); }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, label.drill:focus-within { outline:3px solid var(--teal); outline-offset:2px; }
-  .badge { display:inline-block; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--teal); border:1px solid rgba(45,226,196,.4); padding:4px 10px; border-radius:999px; }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
+  .display { font-family:var(--display); font-weight:400; letter-spacing:.01em; text-transform:uppercase; line-height:.92; }
 
-  /* Hero */
-  .hero { display:grid; grid-template-columns:1.15fr .85fr; gap:40px; align-items:center; }
-  h1 { font-size:clamp(2.8rem,7vw,4.8rem); line-height:1; margin:18px 0 14px; letter-spacing:-.02em; }
-  h1 span { color:var(--red); }
-  .lede { font-size:1.25rem; max-width:34ch; margin:0 0 22px; }
-  .hero-cta { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-  .sample { background:var(--navy2); border:1px solid var(--line); border-radius:var(--radius); padding:18px; font-size:.95rem; }
-  .sample .tag { font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin-bottom:10px; }
-  .bubble { padding:10px 14px; border-radius:14px; margin:8px 0; max-width:92%; }
-  .bubble b { display:block; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px; }
-  .b-scam { background:var(--red-soft); border:1px solid rgba(242,47,70,.35); }
-  .b-scam b { color:#ff8090; }
-  .b-you { background:var(--navy3); margin-left:auto; }
-  .b-you b { color:var(--muted); }
-  .b-coach { background:var(--teal-soft); border:1px solid rgba(45,226,196,.35); }
-  .b-coach b { color:var(--teal); }
+  /* ---------- Hero ---------- */
+  /* Height is capped by the width too, so the artwork never slides under the headline. */
+  .hero { position:relative; height:min(88vh, 820px, calc(100vw - 620px)); min-height:600px; display:flex; align-items:center; overflow:hidden; isolation:isolate; background:var(--deep); }
+  /* The artwork keeps its 3:2 shape, pinned right; its calm left side melts into the page colour. */
+  .hero-bg { position:absolute; top:0; right:0; height:100%; aspect-ratio:3/2; z-index:-2;
+    background:url("https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/hero.webp") center / cover no-repeat; }
+  .hero-bg::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg, var(--deep) 0%, rgba(3,21,54,.55) 14%, rgba(3,21,54,0) 32%); }
+  .hero::before { content:""; position:absolute; inset:0; z-index:-1;
+    background:linear-gradient(90deg, rgba(3,21,54,.9) 0%, rgba(3,21,54,.6) 34%, rgba(3,21,54,0) 52%), linear-gradient(0deg, var(--navy) 0%, rgba(11,21,48,0) 20%); }
+  .hero .wrap { width:100%; max-width:1320px; padding-top:40px; padding-bottom:86px; }
+  .hero-copy { max-width:552px; padding-left:52px; }
+  .badge { display:inline-flex; align-items:center; gap:8px; font-size:.74rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--teal); border:1px solid rgba(45,226,196,.45); background:rgba(3,21,54,.6); padding:6px 12px; border-radius:999px; }
+  .badge .dot { width:8px; height:8px; border-radius:50%; background:var(--red); box-shadow:0 0 0 0 rgba(242,47,70,.6); animation:pulse 1.8s infinite; }
+  .wordmark { position:relative; display:inline-block; white-space:nowrap; margin:22px 0 14px; font-size:clamp(4rem, 8.6vw, 7.4rem); color:var(--red); transform:skewX(-8deg); text-shadow:0 6px 0 rgba(0,0,0,.35), 0 0 40px rgba(242,47,70,.35); }
+  .wordmark span { color:var(--ink); }
+  /* Comic "impact" slashes either side of the title, as on the poster */
+  .wordmark::before, .wordmark::after { content:""; position:absolute; top:50%; width:34px; height:46px; transform:translateY(-50%);
+    background:linear-gradient(var(--red),var(--red)) 0 0/100% 7px no-repeat, linear-gradient(var(--red),var(--red)) 0 50%/80% 7px no-repeat, linear-gradient(var(--red),var(--red)) 0 100%/100% 7px no-repeat; }
+  .wordmark::before { left:-46px; transform:translateY(-50%) skewY(-18deg); }
+  .wordmark::after { right:-48px; transform:translateY(-50%) skewY(18deg) scaleX(-1); }
+  .tagline { font-size:clamp(1.3rem, 2.4vw, 1.75rem); font-weight:800; margin:0 0 14px; letter-spacing:-.01em; }
+  .tagline em { font-style:normal; color:var(--teal); display:block; }
+  .lede { font-size:1.12rem; color:#d5dbea; max-width:44ch; margin:0 0 28px; }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:28px; color:var(--muted); font-size:.9rem; font-weight:600; }
+  .chips span::before { content:"●"; color:var(--red); margin-right:8px; font-size:.7em; vertical-align:2px; }
 
-  /* Cards and type */
-  .card { background:var(--navy2); border:1px solid var(--line); border-radius:var(--radius); padding:26px 28px; margin-top:28px; }
-  h2 { font-size:1.35rem; margin:0 0 6px; }
-  h3 { font-size:1.02rem; margin:0 0 8px; }
-  .sub { color:var(--muted); margin:0 0 18px; }
-  ol, ul { margin:0; padding-left:1.2em; }
-  li { margin:6px 0; color:var(--muted); }
-  li strong { color:var(--ink); }
-  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .grid3 > div { background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
-  .grid3 p { margin:0; color:var(--muted); font-size:.95rem; }
+  /* Ring ropes: three red ropes between blue corner posts, used as dividers */
+  .ropes { position:relative; height:34px; margin:0 auto; max-width:1120px; }
+  .ropes::before { content:""; position:absolute; left:14px; right:14px; top:6px; height:22px;
+    background:linear-gradient(var(--red),var(--red)) 0 0/100% 4px no-repeat, linear-gradient(#e9edf7,#e9edf7) 0 9px/100% 4px no-repeat, linear-gradient(var(--red),var(--red)) 0 18px/100% 4px no-repeat;
+    filter:drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+  .ropes::after { content:""; position:absolute; inset:0; background:linear-gradient(#2a3f86,#18275a) left/14px 100% no-repeat, linear-gradient(#2a3f86,#18275a) right/14px 100% no-repeat; border-radius:4px; }
+  .hero .ropes { position:absolute; left:0; right:0; bottom:26px; padding:0 24px; }
+
+  /* ---------- Sections ---------- */
+  section.block { padding:64px 0; }
+  .kicker { font-size:.8rem; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:var(--red); margin:0 0 10px; }
+  h2.title { font-size:clamp(2.4rem, 5vw, 3.6rem); margin:0 0 12px; transform:skewX(-6deg); transform-origin:left; }
+  h2.title em { font-style:normal; color:var(--red); }
+  .intro { color:var(--muted); font-size:1.08rem; max-width:60ch; margin:0 0 32px; }
+  h3 { font-size:1.05rem; margin:0 0 8px; }
   .note { color:var(--muted); font-size:.92rem; }
   .small { font-size:.85rem; color:var(--faint); }
 
-  /* Controls */
-  button, .btn { font:inherit; font-weight:650; border:0; border-radius:10px; padding:12px 20px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:8px; }
-  .btn-red { background:var(--red); color:#fff; }
-  .btn-red:hover { background:#ff4a5f; }
-  .btn-ghost { background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.25); }
+  /* ---------- Controls ---------- */
+  button, .btn { font:inherit; font-weight:700; border:0; border-radius:12px; padding:13px 22px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:10px; transition:transform .12s ease, background .12s ease, box-shadow .12s ease; }
+  .btn-red { background:var(--red); color:#fff; box-shadow:0 8px 24px rgba(242,47,70,.35), inset 0 -3px 0 rgba(0,0,0,.18); }
+  .btn-red:hover { background:var(--red-hot); transform:translateY(-1px); }
+  .btn-big { font-size:1.08rem; padding:16px 28px; }
+  .btn-ghost { background:rgba(3,21,54,.55); color:var(--ink); border:1px solid rgba(255,255,255,.28); }
   .btn-ghost:hover { border-color:var(--teal); color:var(--teal); }
-  .btn-teal { background:var(--teal); color:#062a24; }
-  button[disabled] { opacity:.55; cursor:not-allowed; }
-  label.field { display:block; font-weight:600; margin:0 0 6px; }
-  input[type=text], input[type=tel], select { font:inherit; color:var(--ink); background:var(--navy); border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:11px 13px; width:100%; }
+  .btn-teal { background:var(--teal); color:#062a24; box-shadow:0 8px 24px rgba(45,226,196,.25); }
+  button[disabled] { opacity:.55; cursor:not-allowed; transform:none; }
+  label.field { display:block; font-weight:700; margin:0 0 7px; }
+  input[type=text], input[type=tel], select { font:inherit; color:var(--ink); background:var(--deep); border:1px solid rgba(255,255,255,.2); border-radius:12px; padding:12px 14px; width:100%; }
   input::placeholder { color:var(--faint); }
   .row { display:flex; gap:10px; }
   .row select { width:auto; flex:0 0 auto; }
-  .stack > * + * { margin-top:18px; }
-  .error { color:#ff8090; font-weight:600; min-height:1.4em; margin:8px 0 0; }
-
-  /* Try a drill */
-  .try { display:grid; grid-template-columns:1.1fr .9fr; gap:32px; align-items:start; }
-  .drills { display:grid; grid-template-columns:1fr 1fr; gap:10px; border:0; padding:0; margin-left:0; margin-right:0; min-width:0; }
-  .drills legend { font-weight:600; margin-bottom:6px; padding:0; }
-  label.drill { display:block; position:relative; background:var(--navy); border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:12px 14px 12px 40px; cursor:pointer; }
-  label.drill input { position:absolute; left:14px; top:15px; accent-color:var(--red); width:16px; height:16px; }
-  label.drill strong { display:block; }
-  label.drill span { color:var(--muted); font-size:.88rem; }
-  label.drill:has(input:checked) { border-color:var(--red); background:var(--red-soft); }
-  .consent { display:flex; gap:10px; align-items:flex-start; color:var(--muted); }
-  .consent input { margin-top:5px; accent-color:var(--red); width:16px; height:16px; flex:0 0 auto; }
-  .alt { border-top:1px solid var(--line); padding-top:16px; }
-  .alt a.num { font-size:1.15rem; font-weight:700; color:var(--ink); text-decoration:none; letter-spacing:.02em; }
-  .locked { display:grid; gap:12px; max-width:440px; }
+  .stack > * + * { margin-top:20px; }
+  .error { color:#ff8090; font-weight:700; min-height:1.4em; margin:8px 0 0; }
   [hidden] { display:none !important; }
 
+  /* ---------- Try a drill: the ring ---------- */
+  .ring { position:relative; background:linear-gradient(180deg, #13214b, #0d1838); border:1px solid rgba(255,255,255,.1); border-radius:26px; padding:38px 36px 36px; box-shadow:0 30px 80px rgba(0,0,0,.35); }
+  .ring::before { content:""; position:absolute; left:28px; right:28px; top:-2px; height:4px; border-radius:4px; background:linear-gradient(90deg, var(--red), var(--red-hot) 50%, var(--red)); box-shadow:0 0 24px rgba(242,47,70,.6); }
+  .try { display:grid; grid-template-columns:1.1fr .9fr; gap:40px; align-items:start; }
+  .drills { display:grid; grid-template-columns:1fr 1fr; gap:10px; border:0; padding:0; margin-left:0; margin-right:0; min-width:0; }
+  .drills legend { font-weight:700; margin-bottom:7px; padding:0; }
+  label.drill { display:block; position:relative; background:var(--deep); border:1px solid rgba(255,255,255,.16); border-radius:14px; padding:13px 14px 13px 42px; cursor:pointer; transition:border-color .12s, background .12s, transform .12s; }
+  label.drill:hover { border-color:rgba(255,255,255,.35); transform:translateY(-1px); }
+  label.drill input { position:absolute; left:15px; top:16px; accent-color:var(--red); width:16px; height:16px; }
+  label.drill strong { display:block; }
+  label.drill span { color:var(--muted); font-size:.88rem; }
+  label.drill:has(input:checked) { border-color:var(--red); background:var(--red-soft); box-shadow:0 0 0 3px rgba(242,47,70,.15); }
+  .consent { display:flex; gap:10px; align-items:flex-start; color:var(--muted); }
+  .consent input { margin-top:5px; accent-color:var(--red); width:16px; height:16px; flex:0 0 auto; }
+  .alt { border-top:1px solid var(--line); padding-top:18px; }
+  .alt a.num { font-size:1.2rem; font-weight:800; color:var(--ink); text-decoration:none; letter-spacing:.02em; }
+  .locked { display:grid; gap:12px; max-width:460px; }
+  .judges { display:flex; gap:14px; align-items:center; background:var(--teal-soft); border:1px solid rgba(45,226,196,.3); border-radius:14px; padding:12px 14px; margin:0 0 22px; color:#cdf6ee; font-size:.95rem; }
+  .judges b { color:var(--teal); }
+
   /* Phone */
-  .phone { background:#05091a; border:1px solid rgba(255,255,255,.14); border-radius:34px; padding:14px; max-width:330px; margin:0 auto; box-shadow:0 30px 80px rgba(0,0,0,.45); }
-  .screen { background:linear-gradient(180deg,#101b3d,#0a1229); border-radius:24px; min-height:440px; padding:18px 16px; display:flex; flex-direction:column; }
+  .phone { background:#05091a; border:1px solid rgba(255,255,255,.14); border-radius:38px; padding:14px; max-width:330px; margin:0 auto; box-shadow:0 30px 80px rgba(0,0,0,.5), 0 0 0 6px rgba(255,255,255,.03); }
+  .screen { position:relative; overflow:hidden; background:linear-gradient(180deg,#101b3d,#0a1229); border-radius:28px; min-height:460px; padding:18px 16px; display:flex; flex-direction:column; }
+  .screen::before { content:""; position:absolute; inset:0; opacity:.08; pointer-events:none; background-image:radial-gradient(#fff 1px, transparent 1.4px); background-size:6px 6px; }
   .notch { width:90px; height:6px; border-radius:6px; background:rgba(255,255,255,.12); margin:0 auto 18px; }
-  .callhead { text-align:center; }
-  .avatar { width:64px; height:64px; border-radius:50%; margin:0 auto 10px; display:grid; place-items:center; font-weight:800; font-size:1.4rem; background:var(--navy3); color:var(--muted); }
+  .callhead { text-align:center; position:relative; }
+  .avatar { width:68px; height:68px; border-radius:50%; margin:0 auto 10px; display:grid; place-items:center; font-weight:800; font-size:1.4rem; background:var(--navy3); color:var(--muted); }
   .avatar.live { background:var(--red); color:#fff; animation:pulse 1.6s infinite; }
   .avatar.coach { background:var(--teal); color:#062a24; animation:none; }
   @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(242,47,70,.55)} 70%{box-shadow:0 0 0 16px rgba(242,47,70,0)} 100%{box-shadow:0 0 0 0 rgba(242,47,70,0)} }
-  .who { font-weight:700; font-size:1.1rem; }
+  .who { font-weight:800; font-size:1.12rem; }
   .what { color:var(--muted); font-size:.9rem; min-height:1.4em; }
-  .steps { list-style:none; padding:0; margin:18px 0 0; }
-  .steps li { display:flex; gap:10px; align-items:center; margin:7px 0; font-size:.92rem; color:var(--faint); }
+  .steps { list-style:none; padding:0; margin:18px 0 0; position:relative; }
+  .steps li { display:flex; gap:10px; align-items:center; margin:8px 0; font-size:.92rem; color:var(--faint); }
   .steps li::before { content:""; width:10px; height:10px; border-radius:50%; border:2px solid var(--faint); flex:0 0 auto; }
   .steps li.done { color:var(--muted); }
   .steps li.done::before { background:var(--teal); border-color:var(--teal); }
-  .steps li.now { color:var(--ink); font-weight:650; }
+  .steps li.now { color:var(--ink); font-weight:700; }
   .steps li.now::before { border-color:var(--red); background:var(--red); animation:pulse 1.6s infinite; }
-  .sms { margin-top:16px; background:rgba(255,255,255,.06); border-radius:14px; padding:10px 12px; font-size:.9rem; }
+  .wave { display:flex; gap:3px; align-items:center; justify-content:center; height:34px; margin:16px 0 0; position:relative; }
+  .wave i { width:4px; border-radius:3px; background:var(--teal); opacity:.75; height:20%; }
+  .wave.on i { animation:bars 1s ease-in-out infinite; }
+  .wave i:nth-child(3n) { animation-delay:-.3s } .wave i:nth-child(4n) { animation-delay:-.55s } .wave i:nth-child(5n) { animation-delay:-.8s }
+  @keyframes bars { 0%,100% { height:20% } 50% { height:100% } }
+  .sms { position:relative; margin-top:14px; background:rgba(255,255,255,.07); border-radius:16px; padding:10px 12px; font-size:.9rem; }
   .sms .from { font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
   .sms .body { margin-top:4px; white-space:pre-wrap; word-break:break-word; }
-  .reveal { margin-top:10px; background:transparent; color:var(--teal); border:1px dashed rgba(45,226,196,.5); padding:8px 12px; font-size:.88rem; width:100%; justify-content:center; }
+  .reveal { position:relative; margin-top:10px; background:transparent; color:var(--teal); border:1px dashed rgba(45,226,196,.5); padding:8px 12px; font-size:.88rem; width:100%; }
   .spacer { flex:1; }
-  .phone-foot { margin-top:16px; display:grid; gap:8px; }
-  .phone-foot .btn { justify-content:center; width:100%; }
+  .phone-foot { position:relative; margin-top:16px; display:grid; gap:8px; }
+  .phone-foot .btn { width:100%; }
 
-  footer { margin-top:44px; color:var(--muted); font-size:.9rem; display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:space-between; }
+  /* ---------- Rounds ---------- */
+  .rounds { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; counter-reset:round; }
+  .round { position:relative; background:var(--navy2); border:1px solid var(--line); border-radius:var(--radius); padding:22px 20px 20px; overflow:hidden; }
+  .round::after { counter-increment:round; content:counter(round); position:absolute; right:12px; top:-10px; font-family:var(--display); font-size:6rem; line-height:1; color:rgba(255,255,255,.05); }
+  .round .tag { font-family:var(--display); font-size:1.05rem; letter-spacing:.06em; color:var(--red); }
+  .round h3 { font-size:1.2rem; margin:4px 0 8px; }
+  .round p { margin:0; color:var(--muted); font-size:.95rem; }
+  .round.win { border-color:rgba(45,226,196,.35); background:linear-gradient(180deg, rgba(45,226,196,.08), var(--navy2)); }
+  .round.win .tag { color:var(--teal); }
 
+  /* ---------- Poster + who it's for ---------- */
+  .poster-row { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
+  .poster { position:relative; transform:rotate(-2.5deg); }
+  .poster img { display:block; width:100%; height:auto; border-radius:10px; border:8px solid #f3efe4; box-shadow:0 30px 60px rgba(0,0,0,.5); }
+  .poster::before, .poster::after { content:""; position:absolute; width:90px; height:26px; background:rgba(243,239,228,.75); top:-10px; z-index:1; }
+  .poster::before { left:18px; transform:rotate(-8deg); }
+  .poster::after { right:18px; transform:rotate(7deg); }
+  .facts { list-style:none; padding:0; margin:0; display:grid; gap:14px; }
+  .facts li { display:flex; gap:14px; align-items:flex-start; color:var(--muted); }
+  .facts b { color:var(--ink); }
+  .facts .ico { flex:0 0 38px; height:38px; border-radius:12px; display:grid; place-items:center; background:var(--red-soft); color:var(--red); font-weight:900; }
+
+  /* ---------- Tips, safety, tech ---------- */
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .tile { background:var(--navy2); border:1px solid var(--line); border-radius:var(--radius); padding:20px 20px; }
+  .tile p { margin:0; color:var(--muted); font-size:.95rem; }
+  .tile .emoji { font-size:1.6rem; display:block; margin-bottom:8px; }
+  .twocol { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .panel { background:var(--navy2); border:1px solid var(--line); border-radius:var(--radius); padding:24px 26px; }
+  .panel ul { margin:0; padding-left:1.15em; }
+  .panel li { margin:7px 0; color:var(--muted); }
+  .panel li strong { color:var(--ink); }
+  .stackchips { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .stackchips span { font-size:.82rem; font-weight:700; padding:5px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.18); color:var(--ink); }
+
+  footer { padding:36px 0 60px; color:var(--muted); font-size:.9rem; }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:space-between; border-top:1px solid var(--line); padding-top:24px; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:980px) {
+    .rounds { grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:1220px) {
+    .hero { height:auto; min-height:0; display:block; background:var(--deep); }
+    .hero::before, .hero-bg { display:none; }
+    .hero-art { display:block; height:min(62vw, 560px); background:url("https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/hero.webp") 72% center / cover no-repeat; position:relative; }
+    .hero-art::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg, var(--deep) 0%, rgba(3,21,54,0) 45%); }
+    .hero .wrap { padding-top:0; padding-bottom:80px; margin-top:-56px; position:relative; }
+    .hero-copy { max-width:620px; }
+    .wordmark { margin-top:0; }
+  }
   @media (max-width:860px) {
-    .hero, .try { grid-template-columns:1fr; }
+    .hero-art { background-image:url("https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/hero-960.webp"); }
+    .hero-copy { padding-left:0; }
+    .try, .poster-row, .twocol { grid-template-columns:1fr; }
     .grid3 { grid-template-columns:1fr; }
+    .poster { max-width:520px; margin:0 auto; }
+    section.block { padding:48px 0; }
   }
-  @media (max-width:520px) {
-    .drills { grid-template-columns:1fr; }
-    .card { padding:22px 18px; }
+  @media (min-width:1221px) { .hero-art { display:none; } }
+  @media (max-width:560px) {
+    .rounds, .drills { grid-template-columns:1fr; }
+    .ring { padding:28px 18px 22px; border-radius:20px; }
+    .wordmark::before, .wordmark::after { display:none; }
   }
-  @media (prefers-reduced-motion:reduce) { * { animation:none !important; scroll-behavior:auto !important; } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
 </style>
 </head>
 <body>
+<header class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-art" role="img" aria-label="A grandmother in a red tracksuit and boxing gloves lands a punch on a shadowy scammer made of sound waves"></div>
+  <div class="wrap">
+    <div class="hero-copy">
+      <span class="badge"><span class="dot"></span>Twilio Voice AI Hackathon · Track 2</span>
+      <h1 class="wordmark display">Scam <span>Gym</span></h1>
+      <p class="tagline">Spar with an AI scammer. <em>Learn to hang up.</em></p>
+      <p class="lede">Sophie, a friendly and very convincing scam caller, rings your real phone. She texts you a code and talks you towards reading it out. Hold your ground, and a coach steps in to show you every trick she used.</p>
+      <div class="cta">
+        <a class="btn btn-red btn-big" href="#try">Step into the ring</a>
+        <a class="btn btn-ghost" href="#rounds">How a drill works</a>
+      </div>
+      <div class="chips"><span>A real phone call</span><span>A live AI voice</span><span>A coached debrief</span></div>
+    </div>
+  </div>
+  <div class="ropes" aria-hidden="true"></div>
+</header>
+
 <main>
-  <section class="hero">
-    <div>
-      <span class="badge">Twilio Voice AI Hackathon · Track 2: Voice-First NPC</span>
-      <h1>SCAM <span>GYM</span></h1>
-      <p class="lede">Spar with a convincing AI scam caller on a real phone call, then get coached. Practise saying no before the real thing rings.</p>
-      <div class="hero-cta">
-        <a class="btn btn-red" href="#try">Try a drill</a>
-        <a class="btn btn-ghost" href="#how">How it works</a>
-      </div>
-    </div>
-    <div class="sample" aria-label="An example of a drill">
-      <div class="tag">Example drill · parcel delivery fee</div>
-      <div class="bubble b-scam"><b>Sophie, the scammer</b>Hi, it's Sophie from the delivery team. Your parcel's stuck in our depot over an unpaid fee. I'm texting you a payment approval code now.</div>
-      <div class="bubble b-you"><b>You</b>Hang on, I'm not reading out any code.</div>
-      <div class="bubble b-coach"><b>Your coach</b>Brilliant, that's the win. Real couriers never ask you to read a code back. Let's go over the red flags.</div>
-    </div>
-  </section>
-
   <!-- Try a drill -->
-  <section class="card" id="try" aria-labelledby="try-title">
-    <div class="try">
-      <div>
-        <h2 id="try-title">Try a drill</h2>
-
-        <!-- Locked: judges enter the access code -->
-        <div id="locked">
-          <p class="sub">The live demo line is open to hackathon judges. Enter the access code from the testing instructions on Devpost.</p>
-          <form id="unlock-form" class="locked" novalidate>
-            <div>
-              <label class="field" for="code">Access code</label>
-              <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. SG-XXXX-XXXX" required>
-            </div>
-            <div><button class="btn-red" type="submit" id="unlock-btn">Unlock</button></div>
-            <p class="error" id="unlock-error" role="alert"></p>
-          </form>
-          <p class="small">Not a judge? The code is kept private so nobody can use the page to ring strangers. You can read the <a href="https://github.com/dljoseph/scam-gym">source code</a> and run your own copy.</p>
-        </div>
-
-        <!-- Unlocked: the call form -->
-        <form id="call-form" class="stack" hidden novalidate>
-          <p class="sub" style="margin:0">Sophie will ring your phone within a few seconds. Keep this page open: it follows the call live.</p>
+  <section class="block" id="try" aria-labelledby="try-title">
+    <div class="wrap">
+      <p class="kicker">Try a drill</p>
+      <h2 class="title display" id="try-title">Step into <em>the ring</em></h2>
+      <p class="intro">Pick a scam, give us your number, and Sophie rings within seconds. This page follows the call live, round by round.</p>
+      <div class="ring">
+        <div class="try">
           <div>
-            <label class="field" for="number">Your mobile number</label>
-            <div class="row">
-              <select id="country" aria-label="Country">
-                <option value="+1">US / Canada +1</option>
-                <option value="+44">UK +44</option>
-              </select>
-              <input id="number" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="(415) 555-0123" required>
+            <!-- Locked: judges enter the access code -->
+            <div id="locked">
+              <div class="judges"><span aria-hidden="true">🔒</span><span><b>Judges:</b> enter the access code from the testing instructions on Devpost.</span></div>
+              <form id="unlock-form" class="locked" novalidate>
+                <div>
+                  <label class="field" for="code">Access code</label>
+                  <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. SG-XXXX-XXXX" required>
+                </div>
+                <div><button class="btn-red btn-big" type="submit" id="unlock-btn">Unlock the ring</button></div>
+                <p class="error" id="unlock-error" role="alert"></p>
+              </form>
+              <p class="small">Not a judge? The demo line is locked so nobody can use it to ring strangers. The <a href="https://github.com/dljoseph/scam-gym">source code</a> is open: you can run your own copy.</p>
             </div>
-          </div>
-          <fieldset class="drills">
-            <legend>Choose a scam</legend>
-            <label class="drill"><input type="radio" name="scam" value="bank" checked><strong>Bank fraud team</strong><span>"We've stopped a suspicious payment"</span></label>
-            <label class="drill"><input type="radio" name="scam" value="parcel"><strong>Parcel delivery fee</strong><span>"Your parcel's held over a small fee"</span></label>
-            <label class="drill"><input type="radio" name="scam" value="tech"><strong>Internet tech support</strong><span>"Your router has been hacked"</span></label>
-            <label class="drill"><input type="radio" name="scam" value=""><strong>Surprise me</strong><span>Like a real scam call: no warning</span></label>
-          </fieldset>
-          <label class="consent"><input type="checkbox" id="consent"><span>This is my own phone and I agree to receive a practice scam call and texts from Scam Gym.</span></label>
-          <div><button class="btn-red" type="submit" id="call-btn">Call me</button></div>
-          <p class="error" id="call-error" role="alert"></p>
-          <div class="alt note">
-            Or ring Sophie yourself (random scam): <a class="num" id="drill-number" href="#">+1 779 204 7816</a><br>
-            <span class="small"><span id="per-day">3</span> drills per phone number a day. Calls end after 10 minutes. Nothing you say is kept after the call, apart from your private scorecard with numbers and codes blanked out.</span>
-          </div>
-        </form>
-      </div>
 
-      <!-- Live phone -->
-      <div>
-        <div class="phone" id="phone" aria-live="polite">
-          <div class="screen">
-            <div class="notch"></div>
-            <div class="callhead">
-              <div class="avatar" id="avatar">?</div>
-              <div class="who" id="who">Your phone</div>
-              <div class="what" id="what">Waiting for a drill</div>
-            </div>
-            <ul class="steps" id="steps">
-              <li data-step="ringing">Ringing your phone</li>
-              <li data-step="scam">Sophie's on the line</li>
-              <li data-step="code">She texts you a code</li>
-              <li data-step="coach">Your coach takes over</li>
-              <li data-step="ended">Scorecard ready</li>
-            </ul>
-            <div class="sms" id="sms" hidden>
-              <div class="from">Text message · Scam Gym</div>
-              <div class="body" id="sms-body"></div>
-            </div>
-            <button type="button" class="reveal" id="reveal" hidden>Didn't get the text? Show it here</button>
-            <div class="spacer"></div>
-            <div class="phone-foot">
-              <a class="btn btn-teal" id="scorecard" href="#" target="_blank" rel="noopener noreferrer" hidden>Open your scorecard</a>
-              <button type="button" class="btn btn-ghost" id="again" hidden>Try another drill</button>
+            <!-- Unlocked: the call form -->
+            <form id="call-form" class="stack" hidden novalidate>
+              <div>
+                <label class="field" for="number">Your mobile number</label>
+                <div class="row">
+                  <select id="country" aria-label="Country">
+                    <option value="+1">US / Canada +1</option>
+                    <option value="+44">UK +44</option>
+                  </select>
+                  <input id="number" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="(415) 555-0123" required>
+                </div>
+              </div>
+              <fieldset class="drills">
+                <legend>Choose your opponent</legend>
+                <label class="drill"><input type="radio" name="scam" value="bank" checked><strong>Bank fraud team</strong><span>"We've stopped a suspicious payment"</span></label>
+                <label class="drill"><input type="radio" name="scam" value="parcel"><strong>Parcel delivery fee</strong><span>"Your parcel's held over a small fee"</span></label>
+                <label class="drill"><input type="radio" name="scam" value="tech"><strong>Internet tech support</strong><span>"Your router has been hacked"</span></label>
+                <label class="drill"><input type="radio" name="scam" value=""><strong>Surprise me</strong><span>Like a real scam call: no warning</span></label>
+              </fieldset>
+              <label class="consent"><input type="checkbox" id="consent"><span>This is my own phone and I agree to receive a practice scam call and texts from Scam Gym.</span></label>
+              <div><button class="btn-red btn-big" type="submit" id="call-btn">🥊 Call me now</button></div>
+              <p class="error" id="call-error" role="alert"></p>
+              <div class="alt note">
+                Or ring Sophie yourself (random scam): <a class="num" id="drill-number" href="#">+1 779 204 7816</a><br>
+                <span class="small"><span id="per-day">3</span> drills per phone number a day. Calls end after 10 minutes. Nothing you say is kept after the call, apart from your private scorecard with numbers and codes blanked out.</span>
+              </div>
+            </form>
+          </div>
+
+          <!-- Live phone -->
+          <div>
+            <div class="phone" id="phone" aria-live="polite">
+              <div class="screen">
+                <div class="notch"></div>
+                <div class="callhead">
+                  <div class="avatar" id="avatar">?</div>
+                  <div class="who" id="who">Your phone</div>
+                  <div class="what" id="what">Waiting for a drill</div>
+                </div>
+                <div class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <ul class="steps" id="steps">
+                  <li data-step="ringing">Ringing your phone</li>
+                  <li data-step="scam">Sophie's on the line</li>
+                  <li data-step="code">She texts you a code</li>
+                  <li data-step="coach">Your coach takes over</li>
+                  <li data-step="ended">Scorecard ready</li>
+                </ul>
+                <div class="sms" id="sms" hidden>
+                  <div class="from">Text message · Scam Gym</div>
+                  <div class="body" id="sms-body"></div>
+                </div>
+                <button type="button" class="reveal" id="reveal" hidden>Didn't get the text? Show it here</button>
+                <div class="spacer"></div>
+                <div class="phone-foot">
+                  <a class="btn btn-teal" id="scorecard" href="#" target="_blank" rel="noopener noreferrer" hidden>Open your scorecard</a>
+                  <button type="button" class="btn btn-ghost" id="again" hidden>Try another drill</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -226,45 +329,82 @@
     </div>
   </section>
 
-  <section class="card" id="how">
-    <h2>How a drill works</h2>
-    <ol>
-      <li>Sophie rings with one of three common scams: <strong>"your bank's fraud team"</strong>, a <strong>parcel delivery fee</strong> or <strong>fake internet tech support</strong>. She's friendly, plausible and in a hurry, and she reacts to whatever you say.</li>
-      <li>Mid-call she <strong>texts you a code</strong> and pushes you to read it back.</li>
-      <li>Read it out and you lose. <strong>Refuse or hang up</strong> and you win.</li>
-      <li>A friendly <strong>coach</strong> takes over the same call, talks through the red flags and sends you a private <strong>scorecard</strong>: your call, moment by moment, with each red flag marked.</li>
-    </ol>
-  </section>
+  <div class="ropes" aria-hidden="true"></div>
 
-  <section class="card">
-    <h2>Things to try</h2>
-    <div class="grid3">
-      <div><h3>Talk over her</h3><p>Interrupt mid-sentence, ask who she is, or ask her to slow down. She stops and answers.</p></div>
-      <div><h3>Push back</h3><p>Say you'll ring your bank on the number on your card. Watch how she tries to keep you on the line.</p></div>
-      <div><h3>Lose on purpose</h3><p>Read the code out once, to hear the coach explain what just happened and why it works on people.</p></div>
+  <!-- Rounds -->
+  <section class="block" id="rounds">
+    <div class="wrap">
+      <p class="kicker">How a drill works</p>
+      <h2 class="title display">Four <em>rounds</em></h2>
+      <p class="intro">Every drill is a real phone call. Sophie listens and reacts to whatever you say, and you can talk over her at any moment.</p>
+      <div class="rounds">
+        <div class="round"><div class="tag">Round 1</div><h3>The call</h3><p>Sophie rings as <b>"your bank's fraud team"</b>, a <b>delivery company</b> chasing a fee, or <b>internet tech support</b>. Friendly, plausible and in a hurry.</p></div>
+        <div class="round"><div class="tag">Round 2</div><h3>The code</h3><p>Mid-call she <b>texts you a code</b> and pushes you to read it back, "just to verify it's you".</p></div>
+        <div class="round"><div class="tag">Round 3</div><h3>Your move</h3><p>Read the code out and you lose. <b>Refuse or hang up</b> and you win. The server checks, not the AI.</p></div>
+        <div class="round win"><div class="tag">Round 4</div><h3>The debrief</h3><p>A friendly <b>coach</b> takes over the same call, walks through the red flags, and sends you a private <b>scorecard</b>.</p></div>
+      </div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>Safe by design</h2>
-    <ul>
-      <li>Never names a real bank, courier or internet provider, and never asks you to click a link, visit a site or install anything.</li>
-      <li>Never asks for real card numbers, PINs or passwords. The code is a harmless practice code.</li>
-      <li>Calls go only to people who ask for one, with an access code and a daily limit per number.</li>
-      <li>Say "stop" at any time and the coach takes over straight away.</li>
-    </ul>
+  <!-- Poster + who it's for -->
+  <section class="block">
+    <div class="wrap poster-row">
+      <figure class="poster" style="margin:0">
+        <img src="https://cdn.jsdelivr.net/gh/dljoseph/scam-gym@56d01c2360def2cb2922a1aa4d5cb9a58c269fd4/web/img/cover.webp" width="1536" height="1024" loading="lazy" alt="Scam Gym poster: a grandmother in boxing gloves faces a scammer made of sound waves, under the line 'Spar with an AI scammer. Learn to hang up.'">
+      </figure>
+      <div>
+        <p class="kicker">Why it matters</p>
+        <h2 class="title display">Practise <em>before</em> it's real</h2>
+        <p class="intro" style="margin-bottom:22px">Leaflets tell people what scams look like. Scam Gym lets them feel one, with the pressure, the friendly voice and the clock ticking, somewhere safe.</p>
+        <ul class="facts">
+          <li><span class="ico">1</span><span><b>Built for the people scammers target:</b> older relatives, busy parents, anyone who answers the phone politely.</span></li>
+          <li><span class="ico">2</span><span><b>One habit that beats most phone scams:</b> never read out a code, and hang up and ring back on a number you trust.</span></li>
+          <li><span class="ico">3</span><span><b>A scorecard, not a lecture:</b> your own call, moment by moment, with each red flag marked.</span></li>
+        </ul>
+      </div>
+    </div>
   </section>
 
-  <section class="card">
-    <h2>How it's built</h2>
-    <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the phone call, speech recognition, voices and turn-taking. Claude plays Sophie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in a Cloudflare Durable Object that streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
+  <!-- Tips -->
+  <section class="block" style="padding-top:24px">
+    <div class="wrap">
+      <p class="kicker">For judges</p>
+      <h2 class="title display">Things <em>to try</em></h2>
+      <div class="grid3" style="margin-top:24px">
+        <div class="tile"><span class="emoji" aria-hidden="true">🗣️</span><h3>Talk over her</h3><p>Interrupt mid-sentence, ask who she is, or ask her to slow down. She stops and answers.</p></div>
+        <div class="tile"><span class="emoji" aria-hidden="true">🛡️</span><h3>Push back</h3><p>Say you'll ring your bank on the number on your card. Watch how she tries to keep you on the line.</p></div>
+        <div class="tile"><span class="emoji" aria-hidden="true">🥊</span><h3>Lose on purpose</h3><p>Read the code out once, to hear the coach explain what just happened and why it works on people.</p></div>
+      </div>
+    </div>
   </section>
 
-  <footer>
-    <span>Built with Twilio Conversation Relay and Claude.</span>
-    <span>Open source on <a href="https://github.com/dljoseph/scam-gym">GitHub</a> (MIT licence).</span>
-  </footer>
+  <!-- Safety + tech -->
+  <section class="block" style="padding-top:24px">
+    <div class="wrap twocol">
+      <div class="panel">
+        <h3>Safe by design</h3>
+        <ul>
+          <li>Never names a real bank, courier or internet provider, and never asks you to click a link, visit a site or install anything.</li>
+          <li>Never asks for real card numbers, PINs or passwords. The code is a harmless practice code.</li>
+          <li>Calls go only to people who ask for one, with an access code and a daily limit per number.</li>
+          <li>Say "stop" at any time and the coach takes over straight away.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>How it's built</h3>
+        <p class="note" style="margin:0">Twilio <strong>Conversation Relay</strong> handles the call, speech recognition, voices and turn-taking. Claude plays Sophie (a fast model, so she answers quickly) and the coach (a stronger model, for the debrief). Each call runs in its own Cloudflare Durable Object, which streams Claude's words straight back to Twilio. Read the <a href="https://github.com/dljoseph/scam-gym/blob/main/docs/ARCHITECTURE.md">architecture write-up</a>.</p>
+        <div class="stackchips"><span>Twilio Conversation Relay</span><span>Claude</span><span>ElevenLabs voices</span><span>Deepgram</span><span>Cloudflare Workers</span></div>
+      </div>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <span>Scam Gym · built for the Twilio Voice AI Hackathon with Twilio Conversation Relay and Claude.</span>
+    <span>Open source on <a href="https://github.com/dljoseph/scam-gym">GitHub</a> (MIT licence).</span>
+  </div>
+</footer>
 
 <script>
 (() => {
@@ -421,6 +561,7 @@
     const waitingForCard = status && status.stage === "ended" && !status.scorecardUrl;
     if (finished || age > 20 * 60000 || !watch) {
       inCall = false;
+      $("wave").classList.remove("on");
       $("call-btn").disabled = false;
       if (status && status.stage === "ended" && !status.scorecardUrl) $("what").textContent = "Your scorecard is on its way by text.";
       $("again").hidden = false;
@@ -434,6 +575,8 @@
     const who = $("who");
     const what = $("what");
     avatar.className = "avatar";
+    // Sound bars move while someone is talking on the call.
+    $("wave").classList.toggle("on", ["answered", "scam", "code", "coach"].includes(s.stage));
     if (s.stage === "missed") {
       avatar.textContent = "!";
       who.textContent = "Call missed";
@@ -496,6 +639,7 @@
     $("reveal").hidden = true;
     $("scorecard").hidden = true;
     $("avatar").className = "avatar";
+    $("wave").classList.remove("on");
     $("avatar").textContent = "?";
     $("who").textContent = "Your phone";
     $("what").textContent = "Waiting for a drill";
