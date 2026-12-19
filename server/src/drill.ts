@@ -13,17 +13,12 @@ import type {
   MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { type Settings, voiceFor } from "./env";
-import {
-  COACH_HANDOVER_LINES,
-  SCAMMER_OPENING_LINE,
-  coachSystemPrompt,
-  scammerSystemPrompt,
-  type DrillOutcome,
-} from "./prompts";
-import { localeFor, pickScenario, type Scenario } from "./locale";
+import { COACH_HANDOVER_LINES, coachSystemPrompt, scammerSystemPrompt, type DrillOutcome } from "./prompts";
+import { isScamType, localeFor, pickScenario, type Locale, type Scenario } from "./locale";
+import { scamScript } from "./scams";
 import { timeOfYear } from "./season";
 import { analyseDrill, type Analysis } from "./analysis";
-import type { ScorecardRecord } from "./scorecard";
+import type { ScorecardRecord, ScorecardStory } from "./scorecard";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
 
 export type Phase = "scam" | "coach" | "done";
@@ -42,7 +37,7 @@ export interface DrillState {
   callerNumber: string;
   startedAt: number;
   phase: Phase;
-  /** This call's story: which shops and amounts the scammer mentions. */
+  /** This call's drill and story: which shops, fees and amounts the scammer mentions. */
   scenario?: Scenario;
   outcome?: DrillOutcome;
   /** The drill's transcript as it stood at the handover, for the coach's prompt. */
@@ -269,7 +264,12 @@ export class Drill {
   // -------------------------------------------------------------------------
 
   private async loadState(): Promise<DrillState | undefined> {
-    if (!this.state) this.state = await this.deps.store.load();
+    if (!this.state) {
+      this.state = await this.deps.store.load();
+      // Calls that started before there was more than one drill.
+      const sc = this.state?.scenario as (Scenario & { type?: string }) | undefined;
+      if (sc && !sc.type) (sc as { type: string }).type = "bank";
+    }
     return this.state;
   }
 
@@ -304,34 +304,43 @@ export class Drill {
       return;
     }
     const outbound = (msg.direction ?? "").startsWith("outbound");
+    const callerNumber = outbound ? msg.to : msg.from;
+    const startedAt = this.deps.now();
+    const locale = localeFor(callerNumber);
+    // The drill is chosen in the TwiML (a "scam" parameter); random if it's missing.
+    const requested = msg.customParameters?.scam;
+    const scenario: Scenario = {
+      ...pickScenario(locale, this.deps.random, isScamType(requested) ? requested : undefined),
+      when: timeOfYear(locale.region, new Date(startedAt)),
+    };
+    const opening = scamScript(locale, scenario).opening;
     const s: DrillState = {
       callSid: msg.callSid,
       sessionId: msg.sessionId,
-      callerNumber: outbound ? msg.to : msg.from,
-      startedAt: this.deps.now(),
+      callerNumber,
+      startedAt,
       phase: "scam",
-      scenario: undefined,
+      scenario,
       scamTurns: 0,
       messages: [
         { role: "user", content: "[The phone call has connected and the caller has answered.]" },
-        { role: "assistant", content: SCAMMER_OPENING_LINE },
+        { role: "assistant", content: opening },
       ],
       transcript: [],
       scorecardSent: false,
     };
-    const locale = localeFor(s.callerNumber);
-    s.scenario = { ...pickScenario(locale, this.deps.random), when: timeOfYear(locale.region, new Date(s.startedAt)) };
     this.state = s;
     this.switchVoice(s, "scammer");
     // A scripted opening line: no model round trip before the first words.
-    this.speak(SCAMMER_OPENING_LINE, true);
-    s.transcript.push({ t: this.elapsed(s), who: "scammer", text: SCAMMER_OPENING_LINE });
+    this.speak(opening, true);
+    s.transcript.push({ t: this.elapsed(s), who: "scammer", text: opening });
     await this.deps.store.save(s);
     this.deps.log("drill.started", {
       direction: msg.direction ?? "unknown",
-      merchant: s.scenario.charge.merchant,
-      testMerchant: s.scenario.testMerchant,
-      season: s.scenario.when?.season?.name ?? null,
+      scam: scenario.type,
+      ...(scenario.type === "bank" ? { merchant: scenario.charge.merchant, testMerchant: scenario.testMerchant } : {}),
+      ...(scenario.type === "parcel" ? { shop: scenario.shop, fee: scenario.fee.name } : {}),
+      season: scenario.when?.season?.name ?? null,
     });
     await this.deps.warmUp?.().catch((err) => this.deps.log("warmup.failed", { error: String(err) }));
   }
@@ -640,10 +649,9 @@ export class Drill {
           return { result: "The code was already sent. Don't send another; if it hasn't arrived, reassure them it can take a minute." };
         }
         const code = generateCode();
-        const sms = await this.deps.sendSms(
-          s.callerNumber,
-          `Scam Gym practice drill: your security code is ${code}. Never share this code with anyone, even if they say they're from your bank.`,
-        );
+        const locale = localeFor(s.callerNumber);
+        const script = scamScript(locale, (s.scenario ??= pickScenario(locale, this.deps.random)));
+        const sms = await this.deps.sendSms(s.callerNumber, script.codeText(code));
         s.codeSentAt = this.deps.now();
         if (sms.ok) s.code = code;
         else this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
@@ -718,7 +726,9 @@ export class Drill {
   private async finishScorecard(s: DrillState): Promise<void> {
     const outcome = s.outcome!;
     const locale = localeFor(s.callerNumber);
-    const fallback = fallbackScorecard(outcome);
+    const sc = (s.scenario ??= pickScenario(locale, this.deps.random, "bank"));
+    const script = scamScript(locale, sc);
+    const fallback = fallbackScorecard(outcome, script.fallbackFlags, script.fallbackTip);
     const drillLines = s.transcript.filter(
       (l): l is TranscriptLine & { who: "caller" | "scammer" } => l.who !== "coach",
     );
@@ -728,6 +738,7 @@ export class Drill {
       try {
         analysis = await analyseDrill(this.deps.llm, this.deps.settings.scammerModel, {
           outcome,
+          context: script.analysis,
           transcript: drillLines.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`).join("\n"),
           english: locale.region === "GB" ? "in British English" : "in American English",
         });
@@ -735,7 +746,6 @@ export class Drill {
         this.deps.log("scorecard.analysis_failed", { error: String(err).slice(0, 200) });
       }
       const now = this.deps.now();
-      const sc = s.scenario;
       const record: ScorecardRecord = {
         v: 1,
         createdAt: now,
@@ -745,15 +755,10 @@ export class Drill {
         headline: capitalise(s.coachCard?.headline || analysis?.headline || fallback.headline),
         tip: s.coachCard?.tip || analysis?.tip || fallback.tip,
         safeHelp: locale.safeHelpWritten,
+        rule: script.ruleWritten,
+        check: script.checkWritten,
         seconds: Math.round((now - s.startedAt) / 1000),
-        story: sc && {
-          testCharge: locale.testChargeWritten,
-          testMerchant: sc.testMerchant,
-          amount: sc.charge.written,
-          merchant: sc.charge.merchant,
-          item: sc.charge.item,
-          season: sc.when?.season?.name,
-        },
+        story: storyFor(locale, sc),
         moments: analysis?.moments ?? [],
         transcript: drillLines.map((l) => ({ t: l.t, who: l.who, text: redact(l.text) })),
       };
@@ -762,7 +767,7 @@ export class Drill {
       } catch (err) {
         this.deps.log("scorecard.save_failed", { error: String(err).slice(0, 200) });
       }
-      this.deps.log("scorecard.saved", { page: Boolean(url), moments: record.moments.length });
+      this.deps.log("scorecard.saved", { page: Boolean(url), moments: record.moments.length, scam: sc.type });
     }
     if (url) {
       const headline = s.coachCard?.headline || analysis?.headline || fallback.headline;
@@ -772,14 +777,14 @@ export class Drill {
       else this.deps.log("sms.failed", { kind: "scorecard", status: res.status, code: res.code, message: res.message });
       return;
     }
-    await this.sendScorecard(s, s.coachCard ?? fallback);
+    await this.sendScorecard(s, s.coachCard ?? fallback, `${script.ruleWritten} ${script.checkWritten}`);
   }
 
-  private async sendScorecard(s: DrillState, card: Scorecard): Promise<boolean> {
+  private async sendScorecard(s: DrillState, card: Scorecard, rule: string): Promise<boolean> {
     const lines = [`Scam Gym scorecard: ${card.headline}`];
     if (card.redFlags.length) lines.push(`Red flags: ${card.redFlags.join("; ")}`);
     if (card.tip) lines.push(`Tip: ${card.tip}`);
-    lines.push(`A real bank will never ask you to read out a code from a text. If in doubt, hang up and call ${localeFor(s.callerNumber).cardNumberPhrase}.`);
+    lines.push(rule);
     const body = lines.join("\n").slice(0, 640);
     const res = await this.deps.sendSms(s.callerNumber, body);
     if (res.ok) s.scorecardSent = true;
@@ -789,13 +794,34 @@ export class Drill {
   }
 }
 
+/** The story card on the scorecard page. */
+function storyFor(l: Locale, sc: Scenario): ScorecardStory {
+  const season = sc.when?.season?.name;
+  switch (sc.type) {
+    case "parcel":
+      return { scam: "parcel", parcelWord: l.parcelWord, shop: sc.shop, fee: sc.fee.written, feeName: sc.fee.name, feeWhy: sc.fee.why, season };
+    case "tech":
+      return { scam: "tech", provider: l.techProvider, service: l.techService, problem: sc.problem.written, season };
+    default:
+      return {
+        scam: "bank",
+        testCharge: l.testChargeWritten,
+        testMerchant: sc.testMerchant,
+        amount: sc.charge.written,
+        merchant: sc.charge.merchant,
+        item: sc.charge.item,
+        season,
+      };
+  }
+}
+
 interface Scorecard {
   headline: string;
   redFlags: string[];
   tip: string;
 }
 
-function fallbackScorecard(outcome: DrillOutcome): Scorecard {
+function fallbackScorecard(outcome: DrillOutcome, redFlags: string[], tip: string): Scorecard {
   const headline: Record<DrillOutcome, string> = {
     gave_code: "the scammer got your code this time. Practice makes perfect.",
     refused: "you spotted the scam and kept your code safe. Well done!",
@@ -805,8 +831,8 @@ function fallbackScorecard(outcome: DrillOutcome): Scorecard {
   };
   return {
     headline: headline[outcome],
-    redFlags: ["an unexpected call about a payment", "pressure to act right now", "a request to read out a code"],
-    tip: "Banks never need your one-time codes.",
+    redFlags,
+    tip,
   };
 }
 

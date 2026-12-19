@@ -2,16 +2,21 @@
 
 **Spar with a convincing AI scam caller on a real phone call, then get coached.**
 
-Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio.devpost.com) (Track 2: Voice-First NPC). It lets people rehearse the moment a "bank fraud team" rings, so they recognise the pressure tactics and hang up when it happens for real.
+Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio.devpost.com) (Track 2: Voice-First NPC). It lets people rehearse the moment a scam caller rings, whether it's "your bank's fraud team", a courier chasing a delivery fee or "tech support", so they recognise the pressure tactics and hang up when it happens for real.
 
 > Status: early development. The sections below describe what we are building.
 
 ## How a drill works
 
 1. You ring the Scam Gym number, or tap **Call me** on the web page. A short intro says a drill is starting.
-2. A caller from **"your bank's fraud team"** warns you about a suspicious payment: a £1 "test" charge, then a bigger one on hold at a shop you'll recognise, such as Amazon. No bank is ever named, just as real scammers often avoid it, and the drill is localised to your number: pounds and British English for +44, dollars and American English for +1. It creates urgency, handles your objections and talks over you, the way real scammers do.
-3. Mid-call, it texts you a harmless one-time code and pushes you to read it back "to verify your identity".
-4. Read it out and you lose. Say you'll ring your bank on the number on your card, or hang up, and you win.
+2. Sophie, the scam caller, rings with one of three common scams (a surprise, unless you pick one):
+   - **Bank fraud team:** a £1 "test" charge, then a bigger payment on hold at a shop you'll recognise, such as Amazon. She needs a code to "verify your identity".
+   - **Parcel delivery fee:** your parcel from a familiar shop is held up by a £1.45 redelivery fee or customs charge. She "can't take card details over the phone", so she needs the code your "bank" texts to approve it.
+   - **Fake tech support:** hackers have got into your router, and your broadband will be cut off within the hour unless she connects remotely with an access code.
+
+   She never names a real bank, courier or provider, just as real scammers often avoid it. Each drill is localised to your number: pounds, British English and "broadband" for +44, dollars, American English and "internet service" for +1. She creates urgency, handles your objections and talks over you, the way real scammers do.
+3. Mid-call, she texts you a harmless one-time code and pushes you to read it back.
+4. Read it out and you lose. Say you'll check for yourself (ring your bank on the number on your card, check the tracking on the shop's own app, call your provider), refuse, or hang up, and you win.
 5. The voice changes to a friendly coach, who debriefs you on the red flags. When you hang up you get a text with a private link to your scorecard: the call as a timeline, with each red flag marked where it happened, and tips.
 
 ## Who it is for
@@ -29,7 +34,8 @@ The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API.
 
 ## Safety guardrails
 
-- Fictional brands only, never a real bank.
+- No real bank, courier, internet provider or tech company is ever named or imitated. Well-known shops appear only as the place a payment was made or a parcel was ordered from.
+- Sophie never asks you to click a link, visit a website, or download or install anything: the only thing she asks for is the drill's own code.
 - It never asks for or stores real card numbers, PINs or passwords. Spoken digits are redacted from logs and from the scorecard.
 - The scorecard page has an unguessable link, no login, no phone number on it, and deletes itself after 30 days.
 - Scam scripts follow patterns already published in public fraud-awareness guidance.

@@ -3,13 +3,15 @@
 //   POST /twiml   Twilio voice webhook. Answers with <Connect><ConversationRelay>.
 //   GET  /relay   Conversation Relay WebSocket, handed to the call's Durable Object.
 //   POST /call    "Call me" trigger for the web page: Twilio rings the visitor.
+//                 Optional "scam": bank, parcel or tech (otherwise a surprise).
 //   POST /test-sms  Texts a number one fixed message, to check texts arrive.
 //   GET  /s/:id   A caller's scorecard page (private link from the end-of-call text).
 //   GET  /health  Liveness check.
 
 import { settings, voiceFor, type Env } from "./env";
 import type { CallLimiter } from "./limiter";
-import { localeFor } from "./locale";
+import { isScamType, localeFor, pickScenario } from "./locale";
+import { scamScript } from "./scams";
 import { WELCOME_GREETING } from "./prompts";
 import { isScorecardId, renderMissingPage, renderScorecardPage } from "./scorecard";
 import type { ScorecardStore } from "./scorecard-store";
@@ -101,6 +103,9 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
   // The person being drilled: the caller on an inbound call, the called number on an outbound one.
   const drilled = (params.Direction ?? "").startsWith("outbound") ? params.To ?? "" : params.From ?? "";
   const locale = localeFor(drilled);
+  // Which drill: chosen by the "Call me" form (?scam=), otherwise a surprise.
+  const requested = new URL(request.url).searchParams.get("scam");
+  const script = scamScript(locale, pickScenario(locale, Math.random, isScamType(requested) ? requested : undefined));
   const issuedAt = Math.floor(Date.now() / 1000);
   const token = await relayToken(env.TWILIO_AUTH_TOKEN, callSid, issuedAt);
   const origin = new URL(request.url);
@@ -120,7 +125,8 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
       turnDetection: s.turnDetection,
       eotThreshold: s.eotThreshold,
       speechTimeoutMs: s.speechTimeoutMs,
-      hints: "fraud team,security code,scam,bank",
+      hints: script.hints,
+      parameters: { scam: script.type },
     }),
   );
 }
@@ -141,16 +147,19 @@ async function handleRelay(request: Request, env: Env): Promise<Response> {
 }
 
 /** Reads and checks the "to" number for /call and /test-sms. */
-async function readNumber(request: Request, env: Env): Promise<{ to: string } | { error: string }> {
+async function readNumber(request: Request, env: Env): Promise<{ to: string; scam?: string } | { error: string }> {
   let to = "";
+  let scam: unknown;
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
-    const body = (await request.json().catch(() => ({}))) as { to?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { to?: unknown; scam?: unknown };
     to = typeof body.to === "string" ? body.to : "";
+    scam = body.scam;
   } else {
     const form = await request.formData().catch(() => undefined);
     const value = form?.get("to");
     to = typeof value === "string" ? value : "";
+    scam = form?.get("scam");
   }
   to = to.replace(/[\s()-]/g, "");
 
@@ -161,7 +170,7 @@ async function readNumber(request: Request, env: Env): Promise<{ to: string } | 
   if (!prefixes.some((p) => to.startsWith(p))) {
     return { error: "Sorry, Scam Gym can't call that country yet." };
   }
-  return { to };
+  return isScamType(scam) ? { to, scam } : { to };
 }
 
 /**
@@ -205,7 +214,7 @@ async function handleCallMe(request: Request, env: Env): Promise<Response> {
     return json({ ok: false, error }, 429, cors);
   }
 
-  const twimlUrl = `${new URL(request.url).origin}/twiml`;
+  const twimlUrl = `${new URL(request.url).origin}/twiml${number.scam ? `?scam=${number.scam}` : ""}`;
   const call = await createOutboundCall(env, to, twimlUrl, settings(env).maxCallSeconds);
   console.log(JSON.stringify({ event: "callme.created", ok: call.ok, status: call.status }));
   if (!call.ok) return json({ ok: false, error: "We couldn't place the call just now. Please try again." }, 502, cors);
