@@ -102,16 +102,16 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
   );
 
   /** Starts the call; the drill defaults to the bank scam, as the TwiML would pass it. */
-  const setup = (direction = "inbound", scam: string | null = "bank") =>
+  const setup = (direction = "inbound", scam: string | null = "bank", extra: Record<string, string> = {}, from = "+447700900123") =>
     drill.handle(
       JSON.stringify({
         type: "setup",
         sessionId: "VX123",
         callSid: "CA" + "0".repeat(32),
-        from: "+447700900123",
+        from,
         to: "+15555550100",
         direction,
-        customParameters: scam ? { scam } : {},
+        customParameters: { ...(scam ? { scam } : {}), ...extra },
       }),
     );
   const say = (voicePrompt: string) => drill.handle(JSON.stringify({ type: "prompt", voicePrompt, lang: "en-GB", last: true }));

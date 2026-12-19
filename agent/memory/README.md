@@ -24,7 +24,7 @@ How it is used:
 - **Sam** welcomes them back and compares this drill with their last.
 - How it is worded for Julie and Sam is in [`caller-notes.md`](caller-notes.md).
 
-Where it is kept: in Twilio Conversation Memory (a profile found by the caller's phone number) and in Scam Gym's own store on Cloudflare, where the record is named by a keyed hash of the number, so the number itself isn't stored there. Both are read at the start of a call while the welcome plays; if neither answers in time, the drill simply starts fresh.
+Where it is kept: in Twilio Conversation Memory (a profile found by the caller's phone number) and in Scam Gym's own store on Cloudflare, where the record is named by a keyed hash of the number, so the number itself isn't stored there. Someone who takes the call in their browser has no number: they are recognised by a random ID that the Scam Gym page keeps in their browser, and only Scam Gym's own store is used. Both are read at the start of a call while the welcome plays; if neither answers in time, the drill simply starts fresh.
 
 How long: 90 days after the caller's latest drill (`MEMORY_DAYS`), then it is deleted.
 
@@ -33,7 +33,7 @@ Forgetting: Sam tells every caller about this during the debrief. Saying "forget
 ## After a call
 
 - **The scorecard page.** The headline, red flags, tip and the drill's transcript, with spoken and written digits hidden, under a random 22-character link that is texted to the caller. It holds no phone number and deletes itself after 30 days (`SCORECARD_DAYS`).
-- **The try-it page's live view** (calls placed from the page only): the drill's stage, the practice text and the scorecard link, kept for two hours so the person who placed the call can follow it.
+- **The try-it page's live view** (calls placed from the page, or taken in the browser): the drill's stage, the practice text and the scorecard link, kept for two hours so the person who started the call can follow it. On a call in the browser, this is the only place the practice text and the scorecard link appear: nothing is texted.
 - **Logs.** Cloudflare keeps the server's logs for a few days. Caller speech in them has digits hidden, and memory events never include the number.
 
 ## Learning

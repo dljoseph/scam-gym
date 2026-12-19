@@ -1,7 +1,7 @@
 ---
 name: send_scorecard
 used-by: Sam
-runs: server/src/drill.ts and server/src/scorecard.ts (texted after the call, with a private link)
+runs: server/src/drill.ts and server/src/scorecard.ts (texted after the call, with a private link; on a call in the browser, the link appears on the page instead)
 ---
 
 # send_scorecard
@@ -10,7 +10,7 @@ Saves the headline, red flags and tip Sam chose. When the caller hangs up, the s
 
 ## Description
 
-Saves the caller's scorecard. As soon as they hang up, it is texted to them with a private link to a page showing their call with the red flags marked. Use it once, near the end of the debrief.
+Saves the caller's scorecard. As soon as they hang up, they get a private link to a page showing their call with the red flags marked: by text, or on the Scam Gym page if they took the call in their browser. Use it once, near the end of the debrief.
 
 ## Input schema
 

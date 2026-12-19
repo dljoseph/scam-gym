@@ -50,6 +50,26 @@ export class CallLimiter extends DurableObject<Env> {
     return counts && counts.day === today ? counts : { day: today, total: 0, perNumber: {} };
   }
 
+  /** Whether take() would succeed now, without counting anything. */
+  async allowed(number: string, perNumberLimit: number, dailyLimit: number): Promise<LimitResult> {
+    const counts = await this.day("counts");
+    const key = await hashNumber(number);
+    if ((counts.perNumber[key] ?? 0) >= perNumberLimit) return { ok: false, reason: "number_limit" };
+    if (counts.total >= dailyLimit) return { ok: false, reason: "daily_limit" };
+    return { ok: true };
+  }
+
+  /** True the first time a key is claimed today, false after that (one browser token, one drill). */
+  async claimOnce(key: string): Promise<boolean> {
+    const claims = await this.day("claims");
+    const hashed = await hashNumber(key);
+    if (claims.perNumber[hashed]) return false;
+    claims.perNumber[hashed] = 1;
+    claims.total += 1;
+    await this.ctx.storage.put("claims", claims);
+    return true;
+  }
+
   async take(number: string, perNumberLimit: number, dailyLimit: number): Promise<LimitResult> {
     const counts = await this.day("counts");
     const key = await hashNumber(number);

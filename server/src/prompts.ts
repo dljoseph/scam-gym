@@ -71,6 +71,8 @@ export interface CoachMemory {
   memoryDays?: number;
   /** What earlier debriefs of this drill have taught Sam (lessons.ts). */
   learned?: string;
+  /** A drill from the browser: the scorecard link appears on the page instead of by text. */
+  browser?: boolean;
 }
 
 export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome, transcript: string, memory: CoachMemory = {}): string {
@@ -80,6 +82,7 @@ export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome
     coach_flags: script.coachFlags,
     rule: script.rule,
     safe_help: l.safeHelp,
+    browser: memory.browser ? "yes" : "",
     memory_note: memory.memoryDays ? fill("memory/caller-notes.md", "Telling the caller", { days: memory.memoryDays }) : "",
   });
   return fill("identity/sam.md", "System prompt", {

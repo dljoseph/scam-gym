@@ -19,7 +19,11 @@ export interface Env {
   ACCESS_CODES?: string;
   /** Secret for the keyed hash that names each caller's memory. Unset = Scam Gym remembers nobody. */
   CALLER_MEMORY_KEY?: string;
-  /** Optional API key for Twilio Conversation Memory (otherwise the account SID and auth token are used). */
+  /**
+   * API key (SK...) and its secret, in the same Twilio account as TWILIO_ACCOUNT_SID. Signs the
+   * access tokens for drills from the browser, and is used for Twilio Conversation Memory
+   * (otherwise the account SID and auth token are used there).
+   */
   TWILIO_API_KEY_SID?: string;
   TWILIO_API_KEY_SECRET?: string;
 
@@ -27,6 +31,8 @@ export interface Env {
   TWILIO_PHONE_NUMBER: string;
   /** Messaging Service whose alphanumeric sender texts non-US numbers. */
   TWILIO_MESSAGING_SERVICE_SID?: string;
+  /** TwiML App (AP...) for drills from the browser; its Voice URL is /twiml. Unset = browser drills off. */
+  TWILIO_TWIML_APP_SID?: string;
   CLAUDE_MODEL?: string;
   SCAMMER_MODEL?: string;
   FILLER_AFTER_MS?: string;

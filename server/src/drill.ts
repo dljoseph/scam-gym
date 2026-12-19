@@ -17,7 +17,8 @@ import { coachSystemPrompt, FALLBACK_LINE, handoverLine, SCAMMER_FILLERS, scamme
 import { learnFromDrill, lessonsForJulie, lessonsForSam, worthLearningFrom, type LessonsPort, type Playbook } from "./lessons";
 import { addDrill, drillMemoryFrom, notesForJulie, notesForSam, pickScamFor, type CallerMemory, type MemoryPort } from "./memory";
 import { toolsFor } from "./agent";
-import { isScamType, localeFor, pickScenario, type Locale, type Scenario } from "./locale";
+import { isScamType, localeFor, pickScenario, type Locale, type Region, type Scenario } from "./locale";
+import { browserCallerKey, browserRegion, isBrowserId } from "./browser";
 import { scamScript } from "./scams";
 import { timeOfYear } from "./season";
 import { analyseDrill, type Analysis } from "./analysis";
@@ -37,11 +38,17 @@ export interface TranscriptLine {
 export interface DrillState {
   callSid: string;
   sessionId: string;
-  /** The caller's own number: the only number we ever text. */
+  /** The caller's own number: the only number we ever text. For a browser drill, browser:<id> (never texted). */
   callerNumber: string;
   startedAt: number;
   /** Placed by "Call me": the web page that placed it is watching its progress. */
   outbound?: boolean;
+  /** A drill from the browser (browser.ts): the code and scorecard link go to the page, not by text. */
+  browser?: boolean;
+  /** The country a browser caller chose (a phone caller's comes from their number). */
+  region?: Region;
+  /** The watch the page follows, when it isn't named by the CallSid (browser drills). */
+  watchId?: string;
   phase: Phase;
   /** This call's drill and story: which shops, fees and amounts the scammer mentions. */
   scenario?: Scenario;
@@ -94,8 +101,8 @@ export interface DrillDeps {
   random?(): number;
   /** Optional: pre-compile the streaming path while the welcome greeting plays. */
   warmUp?(): Promise<void>;
-  /** Optional: tell the web page that placed the call how the drill is going. */
-  report?(callSid: string, update: WatchUpdate): Promise<void>;
+  /** Optional: tell the web page that started the drill how it is going (by watch: CallSid or web_<nonce>). */
+  report?(watchId: string, update: WatchUpdate): Promise<void>;
   /** Optional: remember callers between calls (memory.ts). Without it, every caller is new. */
   memory?: MemoryPort;
   /** Days a caller's memory is kept, for Sam to tell them. */
@@ -245,11 +252,11 @@ export class Drill {
     return this.state;
   }
 
-  /** Progress for the watching web page (outbound calls only). Never fails the call. */
+  /** Progress for the watching web page ("Call me" and browser drills). Never fails the call. */
   private async report(s: DrillState, update: WatchUpdate): Promise<void> {
-    if (!s.outbound || !this.deps.report) return;
+    if (!(s.outbound || s.browser) || !this.deps.report) return;
     try {
-      await this.deps.report(s.callSid, update);
+      await this.deps.report(s.watchId ?? s.callSid, update);
     } catch (err) {
       this.deps.log("watch.report_failed", { error: String(err).slice(0, 200) });
     }
@@ -268,7 +275,7 @@ export class Drill {
   }
 
   private switchVoice(s: DrillState, role: "scammer" | "coach"): void {
-    const { region, language } = localeFor(s.callerNumber);
+    const { region, language } = localeFor(s.callerNumber, s.region);
     const voice = voiceFor(this.deps.settings, region, role);
     // Dynamic Configuration: takes effect from the next text we send.
     this.send({ type: "config", language: { code: language, voice } });
@@ -286,9 +293,13 @@ export class Drill {
       return;
     }
     const outbound = (msg.direction ?? "").startsWith("outbound");
-    const callerNumber = outbound ? msg.to : msg.from;
+    // A drill from the browser: our TwiML set these parameters (index.ts), so they can be trusted.
+    const params = msg.customParameters ?? {};
+    const browser = isBrowserId(params.browser) ? params.browser : undefined;
+    const region = browser ? browserRegion(params.region) : undefined;
+    const callerNumber = browser ? browserCallerKey(browser) : outbound ? msg.to : msg.from;
     const startedAt = this.deps.now();
-    const locale = localeFor(callerNumber);
+    const locale = localeFor(callerNumber, region);
     // A returning caller: read what we remember while the welcome greeting is
     // still playing, so it adds no wait. If it's slow or fails, start fresh.
     let memory: CallerMemory | undefined;
@@ -323,6 +334,7 @@ export class Drill {
       callerNumber,
       startedAt,
       outbound,
+      ...(browser ? { browser: true, region, ...(params.watch ? { watchId: params.watch } : {}) } : {}),
       phase: "scam",
       scenario,
       scamTurns: 0,
@@ -343,7 +355,7 @@ export class Drill {
     await this.deps.store.save(s);
     void this.report(s, { stage: "scam", scam: scenario.type });
     this.deps.log("drill.started", {
-      direction: msg.direction ?? "unknown",
+      direction: browser ? "browser" : msg.direction ?? "unknown",
       scam: scenario.type,
       ...(scenario.type === "bank" ? { merchant: scenario.charge.merchant, testMerchant: scenario.testMerchant } : {}),
       ...(scenario.type === "parcel" ? { shop: scenario.shop, fee: scenario.fee.name } : {}),
@@ -444,7 +456,7 @@ export class Drill {
    */
   private async runTurn(s: DrillState, turnId: number): Promise<void> {
     const who = s.phase === "scam" ? "scammer" : "coach";
-    const locale = localeFor(s.callerNumber);
+    const locale = localeFor(s.callerNumber, s.region);
     const scenario = (s.scenario ??= pickScenario(locale, this.deps.random));
     const system =
       s.phase === "scam"
@@ -454,6 +466,7 @@ export class Drill {
             returningCaller: notesForSam(s.memory, s.startedAt, locale.region),
             memoryDays: this.deps.memory && !s.forgotten ? this.deps.memoryDays : undefined,
             learned: lessonsForSam(scenario.type, s.playbook),
+            browser: s.browser,
           });
     const tools = s.phase === "scam" ? SCAM_TOOLS : this.deps.memory ? COACH_TOOLS : COACH_TOOLS_WITHOUT_MEMORY;
     const { effort, fillerAfterMs } = this.deps.settings;
@@ -661,13 +674,14 @@ export class Drill {
           return { result: "The code was already sent. Don't send another; if it hasn't arrived, reassure them it can take a minute." };
         }
         const code = generateCode();
-        const locale = localeFor(s.callerNumber);
+        const locale = localeFor(s.callerNumber, s.region);
         const script = scamScript(locale, (s.scenario ??= pickScenario(locale, this.deps.random)));
         const codeText = script.codeText(code);
-        const sms = await this.deps.sendSms(s.callerNumber, codeText);
+        // A browser drill has no phone: the page shows the text instead, as if it had arrived.
+        const sms = s.browser ? { ok: true, status: 0 } : await this.deps.sendSms(s.callerNumber, codeText);
         s.codeSentAt = this.deps.now();
         // The page shows the same text, for testers whose texts don't arrive.
-        void this.report(s, { stage: "code", codeText, codeTextSent: sms.ok });
+        void this.report(s, { stage: "code", codeText, codeTextSent: s.browser ? false : sms.ok });
         if (sms.ok) s.code = code;
         else this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
         // The scammer is told the same either way, so a failed text never
@@ -700,8 +714,9 @@ export class Drill {
         };
         await this.deps.store.save(s);
         return {
-          result:
-            "Scorecard saved. Tell them it will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags.",
+          result: s.browser
+            ? "Scorecard saved. Tell them a link to it will appear on the Scam Gym page as soon as they hang up, showing their call and the red flags."
+            : "Scorecard saved. Tell them it will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags.",
         };
       }
       case "forget_me": {
@@ -758,7 +773,7 @@ export class Drill {
    */
   private async finishScorecard(s: DrillState): Promise<Analysis | undefined> {
     const outcome = s.outcome!;
-    const locale = localeFor(s.callerNumber);
+    const locale = localeFor(s.callerNumber, s.region);
     const sc = (s.scenario ??= pickScenario(locale, this.deps.random, "bank"));
     const script = scamScript(locale, sc);
     const fallback = fallbackScorecard(outcome, script.fallbackFlags, script.fallbackTip);
@@ -802,6 +817,11 @@ export class Drill {
       }
       this.deps.log("scorecard.saved", { page: Boolean(url), moments: record.moments.length, scam: sc.type });
       if (url) await this.report(s, { scorecardUrl: url });
+    }
+    if (s.browser) {
+      // The page shows the scorecard link (reported above); there's no phone to text.
+      s.scorecardSent = Boolean(url);
+      return analysis;
     }
     if (url) {
       const headline = s.coachCard?.headline || analysis?.headline || fallback.headline;
