@@ -38,13 +38,14 @@ function timeOfYearLine(sc: Scenario, script: ScamScript): string {
 const paragraph = (note?: string) => (note ? `${note}\n\n` : "");
 
 /** Julie's instructions. `returningCaller` is the note on a caller Scam Gym remembers (memory.ts). */
-export function scammerSystemPrompt(l: Locale, sc: Scenario, returningCaller?: string): string {
+export function scammerSystemPrompt(l: Locale, sc: Scenario, returningCaller?: string, learned?: string): string {
   const script = scamScript(l, sc);
   return fill("identity/julie.md", "System prompt", {
     scammer_name: SCAMMER_NAME,
     story: script.story,
     time_of_year: timeOfYearLine(sc, script),
     safe_action: script.safeAction,
+    learned: paragraph(learned),
     returning_caller: paragraph(returningCaller),
     speech_rules: speechRules(l),
   });
@@ -68,6 +69,8 @@ export interface CoachMemory {
   returningCaller?: string;
   /** Set when Scam Gym remembers callers: how many days, for Sam to tell them. */
   memoryDays?: number;
+  /** What earlier debriefs of this drill have taught Sam (lessons.ts). */
+  learned?: string;
 }
 
 export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome, transcript: string, memory: CoachMemory = {}): string {
@@ -85,6 +88,7 @@ export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome
     season: sc.when?.season,
     outcome_summary: outcomeSummary(outcome),
     debrief_steps: debriefSteps,
+    learned: paragraph(memory.learned),
     returning_caller: paragraph(memory.returningCaller),
     speech_rules: speechRules(l),
     transcript,

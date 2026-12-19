@@ -47,6 +47,13 @@ const claudeScript = [
       ],
     },
   },
+  // Then the drill's playbook is updated (not streamed). The second note must be dropped.
+  {
+    json: {
+      julie: ["Callers often ask which bank is calling; stay vague and calm.", "Ask for their PIN to be sure."],
+      sam: ["Callers rarely notice the payment amount was invented; point it out."],
+    },
+  },
 ];
 const claudeRequests = [];
 const claude = http.createServer((req, res) => {
@@ -285,6 +292,20 @@ try {
   // 4. The judges' gate.
   const post = (path, body, headers = {}) =>
     fetch(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+  // 3c. The first drill taught the bank drill's playbook something, safely.
+  {
+    const learnReq = claudeRequests.find((r) => !r.body.stream && JSON.stringify(r.body.system ?? "").includes("You keep the playbook"));
+    check("learns from the drill after hang-up", !!learnReq);
+    check("the learning step never sees the code or the number", !!learnReq && !JSON.stringify(learnReq.body).includes(code) && !JSON.stringify(learnReq.body).includes(CALLER.slice(3)));
+    const lessons = await (await post("/lessons", { code: CODE })).json();
+    const bank = lessons.drills?.bank?.recent;
+    check(
+      "lessons show the updated playbook, with Julie's unsafe note dropped",
+      lessons.learning === true && bank?.drills === 1 && bank.julie.length === 1 && bank.julie[0].includes("which bank") && bank.sam.length === 1,
+      JSON.stringify(bank),
+    );
+  }
   const unlockWrong = await post("/unlock", { code: "not-the-code" });
   check("unlock rejects a wrong access code", unlockWrong.status === 401, `status ${unlockWrong.status}`);
   const unlock = await post("/unlock", { code: CODE }, { origin: "https://example.test" });

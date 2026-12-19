@@ -19,7 +19,8 @@
       { "name": "CALL_LIMITER", "class_name": "CallLimiter" },
       { "name": "SCORECARDS", "class_name": "ScorecardStore" },
       { "name": "CALL_WATCH", "class_name": "CallWatch" },
-      { "name": "CALLER_MEMORY", "class_name": "CallerMemoryStore" }
+      { "name": "CALLER_MEMORY", "class_name": "CallerMemoryStore" },
+      { "name": "LESSONS", "class_name": "LessonsStore" }
     ]
   },
   // The Free plan only offers SQLite-backed Durable Objects.
@@ -27,7 +28,8 @@
     { "tag": "v1", "new_sqlite_classes": ["CallSession", "CallLimiter"] },
     { "tag": "v2", "new_sqlite_classes": ["ScorecardStore"] },
     { "tag": "v3", "new_sqlite_classes": ["CallWatch"] },
-    { "tag": "v4", "new_sqlite_classes": ["CallerMemoryStore"] }
+    { "tag": "v4", "new_sqlite_classes": ["CallerMemoryStore"] },
+    { "tag": "v5", "new_sqlite_classes": ["LessonsStore"] }
   ],
   "vars": {
     // E.164 Twilio number that callers ring and that sends the drill texts.
@@ -74,6 +76,9 @@
     // CALLER_MEMORY_KEY secret is set. Set TWILIO_MEMORY_STORE_ID (mem_store_...)
     // to keep it in Twilio Conversation Memory as well as our own store.
     "MEMORY_DAYS": "90",
+    // "on": after each drill, its playbook of anonymous lessons is updated
+    // (agent/skills/learn-from-a-drill/SKILL.md). "off" freezes it.
+    "LEARNING": "on",
     "TWILIO_MEMORY_STORE_ID": ""
   }
 }

@@ -18,6 +18,7 @@ What Julie and Sam say, the drills and the tools aren't in this folder: they are
 | `POST /call-events` | Twilio status callbacks | Ringing, answered, completed, busy, no answer. Signature checked. |
 | `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44...", "code": "..."}`) to check texts arrive. Same gate as `/call`, 2 texts per number per day. |
 | `GET /s/:id` | The caller, from the end-of-call text | The call's scorecard page: outcome, the redacted drill as a timeline with red flags and good moves marked, and tips. The id is 128 random bits, so the link can't be guessed; no login. `noindex`, `no-store`, a strict CSP, and 404 once it expires. |
+| `POST /lessons` | You, or a judge | Each drill's playbook (what Scam Gym has learned from recent drills) and its reviewed lessons. Same access code gate. `npm run lessons:pull` prints them ready to review. |
 | `GET /health` | You | Liveness check. |
 
 ## How a call flows
@@ -108,6 +109,7 @@ npm run typecheck
 | `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |
 | `MEMORY_DAYS` | `90` | How long a caller's memory is kept after their latest drill (see "Caller memory"). |
 | `TWILIO_MEMORY_STORE_ID` | empty | A Twilio Conversation Memory store (`mem_store_...`). Empty means memory is kept only in Scam Gym's own store. |
+| `LEARNING` | `on` | Update each drill's playbook after every call (see "Learning from each drill"). Anything else switches it off; reviewed lessons in the skill files are still used. |
 
 ## Caller memory
 
@@ -116,6 +118,12 @@ Scam Gym can remember returning callers, so the next drill is one they haven't d
 - **Switch it on** with the `CALLER_MEMORY_KEY` secret: any long random string (for example `openssl rand -hex 32`). It keys the hash that names each caller's record in the `CallerMemoryStore` Durable Object, so the number itself is never stored there. Without it, Scam Gym remembers nobody and Sam has no `forget_me` tool. Changing it forgets everyone.
 - **Twilio Conversation Memory** (optional, used alongside our own store). In the new Twilio Console, under Conversations, create a Memory store in the account that owns the drill number. Give it a `Contact` trait group whose `phone` trait is an identifier (phone normalisation), and a `ScamGym` trait group with `drills` (string), `lastCallAt` (integer) and `calls` (integer). Put the store's `mem_store_...` id in `TWILIO_MEMORY_STORE_ID`. The server uses `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` if they are set, otherwise the account SID and auth token.
 - **How it behaves:** at the start of a call, both stores are read while the welcome plays (at most 1.5 seconds), and the newer answer is used. If neither answers, the drill starts fresh. After the call, the drill is written to both. `forget_me` deletes it from both. Logs show `memory.recalled` (with the source), `memory.remembered` and `memory.forgotten`, never the number.
+
+## Learning from each drill
+
+After the scorecard, one more non-streaming request (the scammer's model, structured JSON) reads the redacted transcript and the scorecard's marked moments and rewrites that drill's playbook: at most five notes for Julie and five for Sam, about callers in general. It lives in the `LessonsStore` Durable Object, one per drill, and both characters read it at the start of the next call of that drill (at most 1 second, or the call goes on without it). The rules the model follows are in [`../agent/skills/learn-from-a-drill/SKILL.md`](../agent/skills/learn-from-a-drill/SKILL.md); the code then drops any note with digits, links or email addresses, and any note for Julie about passwords, PINs, card or account details, installs, links or threats, so a bad review can't teach her anything unsafe. Stopped drills, and drills where the caller said little, are skipped. Logs show `lessons.updated` or `lessons.update_failed`.
+
+To keep a lesson for good, run `SCAM_GYM_URL=<server> SCAM_GYM_CODE=<access code> npm run lessons:pull`, read the lines, and paste the ones worth keeping into the drill's "Lessons" section. Those are sent on every call of that drill, whatever the playbook says.
 
 ## Not yet verified on a live call
 

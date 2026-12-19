@@ -38,4 +38,9 @@ Forgetting: Sam tells every caller about this during the debrief. Saying "forget
 
 ## Learning
 
-Each skill in `../skills/` ends with a "Lessons" section. Lessons are written in plain language, newest first, and change how the drills and debriefs are run. They never hold anything about an individual caller, and they can't loosen the rules in `../identity/scam-gym.md`.
+Scam Gym gets better with every drill, without remembering anyone in particular. How it works is in [`../skills/learn-from-a-drill/SKILL.md`](../skills/learn-from-a-drill/SKILL.md).
+
+- **Recent lessons:** after each drill, a short review rewrites that drill's playbook, at most five notes for Julie and five for Sam about how callers in general react. It is kept by the server, one per drill, with no phone number, no names and no digits, and is replaced as it changes. Drills that were stopped, or where the caller barely spoke, are skipped. `LEARNING` switches it on or off.
+- **Reviewed lessons:** each skill in `../skills/` ends with a "Lessons" section. A person reads the recent lessons, keeps the good ones and writes them in with a date. They are plain language, newest first, and sent to Julie or Sam on every call of that drill.
+
+Neither can hold anything about an individual caller or loosen the rules in `../identity/scam-gym.md`. The server checks every note: any with digits, links or email addresses is dropped, and so is any note for Julie that mentions passwords, PINs, card or account details, addresses, installing, downloading, links, websites or threats.
