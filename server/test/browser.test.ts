@@ -33,7 +33,14 @@ describe("browser identities", () => {
     const b = newBrowserIdentity(BROWSER);
     expect(a.identity).toMatch(/^web_[0-9a-f]{32}_[0-9a-f]{16}$/);
     expect(a.nonce).not.toBe(b.nonce);
-    expect(parseBrowserCaller(`client:${a.identity}`)).toEqual({ browserId: BROWSER, nonce: a.nonce });
+    expect(parseBrowserCaller(`client:${a.identity}`)).toEqual({ browserId: BROWSER, nonce: a.nonce, tester: false });
+  });
+
+  it("marks a tester's drill in the identity", () => {
+    const t = newBrowserIdentity(BROWSER, true);
+    expect(t.identity).toMatch(/^webt_[0-9a-f]{32}_[0-9a-f]{16}$/);
+    expect(parseBrowserCaller(`client:${t.identity}`)).toEqual({ browserId: BROWSER, nonce: t.nonce, tester: true });
+    expect(parseBrowserCaller(`client:webx_${BROWSER}_00112233aabbccdd`)).toBeUndefined();
   });
 
   it("only accepts identities it could have made", () => {

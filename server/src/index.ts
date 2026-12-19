@@ -21,7 +21,7 @@
 // when deployed.
 
 import { settings, voiceFor, type Env } from "./env";
-import { checkAccessCode, visitorKey } from "./gate";
+import { checkAccessCode, isTesterCode, visitorKey } from "./gate";
 import {
   browserCallerKey,
   browserRegion,
@@ -237,7 +237,8 @@ async function browserTwiml(request: Request, env: Env, params: Record<string, s
     console.log(JSON.stringify({ event: "browser.refused", reason: "token_reused" }));
     return sayAndHangupTwiml("This drill has already been used. Please start a new one from the Scam Gym page.");
   }
-  const limit = await limiter.take(browserCallerKey(caller.browserId), perNumberLimit(env), dailyLimit(env));
+  const perBrowser = caller.tester ? dailyLimit(env) : perNumberLimit(env);
+  const limit = await limiter.take(browserCallerKey(caller.browserId), perBrowser, dailyLimit(env));
   if (!limit.ok) {
     console.log(JSON.stringify({ event: "browser.limited", reason: limit.reason }));
     return sayAndHangupTwiml(
@@ -249,7 +250,7 @@ async function browserTwiml(request: Request, env: Env, params: Record<string, s
   const region = browserRegion(params.region);
   const watch = browserWatchId(caller.nonce);
   await watchFor(env, watch).update({ stage: "answered" });
-  console.log(JSON.stringify({ event: "browser.call", region, scam: isScamType(params.scam) ? params.scam : "surprise" }));
+  console.log(JSON.stringify({ event: "browser.call", region, scam: isScamType(params.scam) ? params.scam : "surprise", tester: caller.tester }));
   return drillTwiml(request, env, params.CallSid, localeFor("", region), params.scam, {
     browser: caller.browserId,
     region,
@@ -397,7 +398,9 @@ async function handleCallMe(request: Request, env: Env): Promise<Response> {
   if ("error" in number) return json({ ok: false, error: number.error }, 400, cors);
   const to = number.to;
 
-  const limit = await limiterFor(env).take(to, perNumberLimit(env), dailyLimit(env));
+  // A tester's drills skip the per-number limit; the daily total still applies.
+  const tester = await isTesterCode(env, body.code);
+  const limit = await limiterFor(env).take(to, tester ? dailyLimit(env) : perNumberLimit(env), dailyLimit(env));
   if (!limit.ok) {
     const error =
       limit.reason === "number_limit"
@@ -409,7 +412,7 @@ async function handleCallMe(request: Request, env: Env): Promise<Response> {
   const origin = new URL(request.url).origin;
   const twimlUrl = `${origin}/twiml${number.scam ? `?scam=${number.scam}` : ""}`;
   const call = await createOutboundCall(env, to, twimlUrl, settings(env).maxCallSeconds, `${origin}/call-events`);
-  console.log(JSON.stringify({ event: "callme.created", ok: call.ok, status: call.status, scam: number.scam ?? "surprise" }));
+  console.log(JSON.stringify({ event: "callme.created", ok: call.ok, status: call.status, scam: number.scam ?? "surprise", tester }));
   if (!call.ok) return json({ ok: false, error: "We couldn't place the call just now. Please try again." }, 502, cors);
 
   let watch: string | undefined;
@@ -444,7 +447,9 @@ async function handleBrowserCall(request: Request, env: Env): Promise<Response> 
     return json({ ok: false, error: "Please confirm you agree to a practice scam call." }, 400, cors);
   }
   const browserId = isBrowserId(body.browser) ? body.browser : newBrowserId();
-  const limit = await limiterFor(env).allowed(browserCallerKey(browserId), perNumberLimit(env), dailyLimit(env));
+  // A tester's drills skip the per-browser limit; the daily total still applies.
+  const tester = await isTesterCode(env, body.code);
+  const limit = await limiterFor(env).allowed(browserCallerKey(browserId), tester ? dailyLimit(env) : perNumberLimit(env), dailyLimit(env));
   if (!limit.ok) {
     const error =
       limit.reason === "number_limit"
@@ -452,7 +457,7 @@ async function handleBrowserCall(request: Request, env: Env): Promise<Response> 
         : "Scam Gym has reached today's call limit. Please try again tomorrow.";
     return json({ ok: false, error }, 429, cors);
   }
-  const { identity, nonce } = newBrowserIdentity(browserId);
+  const { identity, nonce } = newBrowserIdentity(browserId, tester);
   const token = await voiceAccessToken({
     accountSid: env.TWILIO_ACCOUNT_SID,
     apiKeySid: env.TWILIO_API_KEY_SID!,

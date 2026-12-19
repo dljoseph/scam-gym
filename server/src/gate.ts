@@ -6,6 +6,10 @@
 //
 // Codes are compared without regard to case, spaces or dashes, so
 // "sg-7k4m-q2xp" and "SG7K4MQ2XP" both work.
+//
+// TESTER_CODES (also a secret) are for the maintainer's own testing: they open
+// the gate too, and their drills skip the per-number and per-browser limits.
+// The daily total still applies, so the bill stays capped.
 
 import type { Env } from "./env";
 import { timingSafeEqual } from "./twilio";
@@ -16,12 +20,17 @@ export function normaliseCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-export function accessCodes(env: Env): string[] {
-  return (env.ACCESS_CODES ?? "")
+function codeList(value: string | undefined): string[] {
+  return (value ?? "")
     .split(",")
     .map(normaliseCode)
     // Short codes could be guessed; ignore them rather than open a weak gate.
     .filter((c) => c.length >= 8);
+}
+
+/** Every code that opens the gate: the judges' codes and the testers'. */
+export function accessCodes(env: Env): string[] {
+  return [...codeList(env.ACCESS_CODES), ...codeList(env.TESTER_CODES)];
 }
 
 async function digest(value: string): Promise<string> {
@@ -29,15 +38,25 @@ async function digest(value: string): Promise<string> {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Checks a code against ACCESS_CODES in constant time (digests are compared, not the codes). */
-export async function checkAccessCode(env: Env, given: unknown): Promise<GateResult> {
-  const codes = accessCodes(env);
-  if (!codes.length) return "closed";
-  if (typeof given !== "string" || given.length > 100) return "wrong";
+async function matchesAny(codes: string[], given: unknown): Promise<boolean> {
+  if (typeof given !== "string" || given.length > 100) return false;
   const mine = await digest(normaliseCode(given));
   let ok = false;
   for (const code of codes) ok = timingSafeEqual(mine, await digest(code)) || ok;
-  return ok ? "ok" : "wrong";
+  return ok;
+}
+
+/** Checks a code against ACCESS_CODES and TESTER_CODES in constant time (digests are compared, not the codes). */
+export async function checkAccessCode(env: Env, given: unknown): Promise<GateResult> {
+  const codes = accessCodes(env);
+  if (!codes.length) return "closed";
+  return (await matchesAny(codes, given)) ? "ok" : "wrong";
+}
+
+/** True for one of the TESTER_CODES, whose drills skip the per-number and per-browser limits. */
+export async function isTesterCode(env: Env, given: unknown): Promise<boolean> {
+  const codes = codeList(env.TESTER_CODES);
+  return codes.length > 0 && (await matchesAny(codes, given));
 }
 
 /** The visitor's address, hashed, for counting wrong guesses. */

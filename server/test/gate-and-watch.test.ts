@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
-import { accessCodes, checkAccessCode, normaliseCode } from "../src/gate";
+import { accessCodes, checkAccessCode, isTesterCode, normaliseCode } from "../src/gate";
 import { readWatchToken, watchToken } from "../src/twilio";
 import { mergeWatch, stageForCallStatus } from "../src/watch";
 import { createHarness } from "./helpers/harness";
@@ -24,6 +24,15 @@ describe("access codes", () => {
     expect(await checkAccessCode(e, "SG-7K4M-Q2XQ")).toBe("wrong");
     expect(await checkAccessCode(e, undefined)).toBe("wrong");
     expect(await checkAccessCode(e, 12345678)).toBe("wrong");
+  });
+
+  it("lets tester codes in too, and tells them apart from judges' codes", async () => {
+    const e = { ACCESS_CODES: "SG-7K4M-Q2XP", TESTER_CODES: "TEST-DARREN-99, short" } as unknown as Env;
+    expect(await checkAccessCode(e, "test darren 99")).toBe("ok");
+    expect(await isTesterCode(e, "TEST-DARREN-99")).toBe(true);
+    expect(await isTesterCode(e, "SG-7K4M-Q2XP")).toBe(false);
+    expect(await isTesterCode(e, "short")).toBe(false);
+    expect(await isTesterCode(env("SG-7K4M-Q2XP"), "SG-7K4M-Q2XP")).toBe(false);
   });
 
   it("is shut when no codes are set", async () => {
