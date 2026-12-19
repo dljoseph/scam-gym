@@ -4,7 +4,12 @@
 
 Scam Gym is a voice-first NPC for the [Twilio Voice AI Hackathon](https://twilio.devpost.com) (Track 2: Voice-First NPC). It lets people rehearse the moment a scam caller rings, whether it's "your bank's fraud team", a courier chasing a delivery fee or "tech support", so they recognise the pressure tactics and hang up when it happens for real.
 
-> Status: early development. The sections below describe what we are building.
+## Try it
+
+- **Ring it:** call **+1 779 204 7816** from any phone. You get one of the three drills at random. (From outside the US, your normal international call rate applies.)
+- **Or get a call:** open the [try-it page](https://renowned-antiquewhite-penguin-76.hostingersite.com/), pick a scam, enter your number and Scam Gym rings you within seconds. The page follows the call live, round by round, and shows the practice code too, in case texts can't reach your phone. Judges: the access code is in the testing instructions on Devpost.
+
+Every drill is a real phone call, and you can hang up at any time.
 
 ## How a drill works
 
@@ -30,7 +35,7 @@ Older people and the families who worry about them, bank customer-education team
 - **Programmable Messaging (SMS)**, triggered by a Claude tool call, for the one-time code during the call and the scorecard afterwards. UK numbers get their texts from the alphanumeric sender "ScamGym" through a Messaging Service, because UK networks reject texts from overseas numbers.
 - **Voice API outbound calls** for the hosted "Call me" trigger.
 
-The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API.
+The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API: a fast model plays Julie, so she answers quickly, and a stronger one runs the coach's debrief and marks up the scorecard. How the pieces fit, with a diagram, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Safety guardrails
 
