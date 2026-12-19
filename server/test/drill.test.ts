@@ -190,6 +190,29 @@ describe("scam phase", () => {
     expect(h.claude.requests.at(-1)!.body.model).toBe("claude-sonnet-5-5");
   });
 
+  it("won't end the drill as a refusal in the same breath as sending the code (call 3's bug)", async () => {
+    const h = createHarness([
+      {
+        text: ["I'm sending a code now."],
+        tools: [{ name: "send_security_code" }, { name: "end_drill", input: { outcome: "refused", reason: "said it wasn't them" } }],
+      },
+      { text: ["Let me know when it arrives."] },
+      { text: ["Could you read it to me?"] },
+    ]);
+    await h.setup();
+    await h.say("No, I didn't make either of them. That wasn't me.");
+    expect(h.stored?.phase).toBe("scam");
+    expect(h.sms).toHaveLength(1);
+    const results = (h.claude.requests[1].body.messages.at(-1).content as any[]).filter((b) => b.type === "tool_result");
+    expect(results[1].is_error).toBe(true);
+    expect(results[1].content).toContain("Not yet");
+    expect(h.claude.requests[0].body.tool_choice).toEqual({ type: "auto", disable_parallel_tool_use: true });
+
+    // Once the caller has answered, a real refusal ends the drill.
+    await h.say("I got the text.");
+    expect(h.stored?.phase).toBe("scam");
+  });
+
   it("passes tool results back to Claude in one user message", async () => {
     const h = createHarness([
       { text: ["One moment."], tools: [{ name: "send_security_code" }] },
@@ -264,7 +287,7 @@ describe("coach phase", () => {
       { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
       { text: ["Great job."] },
       {
-        text: ["I've texted you a scorecard. Bye for now!"],
+        text: ["Your scorecard will arrive when you hang up. Bye for now!"],
         tools: [
           { name: "send_scorecard", input: { headline: "You won", red_flags: ["urgency", "code request"], tip: "Hang up." } },
           { name: "end_call" },
@@ -274,11 +297,80 @@ describe("coach phase", () => {
     await h.setup();
     await h.say("No thanks, I'll call my bank.");
     await h.say("Thanks, that's all.");
+    // Saved during the call, texted once the caller hangs up.
+    expect(h.sms).toHaveLength(0);
+    expect(h.hangups).toHaveLength(1);
+    await h.drill.onClose();
     expect(h.sms).toHaveLength(1);
     expect(h.sms[0].body).toContain("Scam Gym scorecard: You won");
     expect(h.sms[0].body).toContain("Red flags: urgency; code request");
     expect(h.hangups).toHaveLength(1);
     expect(h.hangups[0]).toBeGreaterThan(1500);
+  });
+});
+
+describe("scorecard page", () => {
+  it("marks the moments, stores a redacted page and texts its link after the call", async () => {
+    const h = createHarness(
+      [
+        { text: ["Did you make a payment of six hundred pounds?"] },
+        { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+        { text: ["Well done."] },
+        {
+          text: ["It'll arrive when you hang up."],
+          tools: [{ name: "send_scorecard", input: { headline: "You kept your code safe", red_flags: ["urgency"], tip: "Hang up and call back." } }],
+        },
+        { text: ["Bye!"] },
+        {
+          json: {
+            headline: "ignored",
+            tip: "ignored",
+            moments: [
+              { t: 999, kind: "good_move", title: "You refused", why: "You never gave the code." },
+              { t: 0, kind: "red_flag", title: "An unexpected call", why: "Banks rarely ring out of the blue." },
+            ],
+          },
+        },
+      ],
+      {},
+      { scorecards: true },
+    );
+    await h.setup();
+    await h.say("My number is 07700 900123, who is this?");
+    await h.say("I'll call the number on my card.");
+    await h.say("Thanks.");
+    await h.drill.onClose();
+
+    expect(h.scorecards).toHaveLength(1);
+    const card = h.scorecards[0];
+    expect(card.outcome).toBe("refused");
+    expect(card.headline).toBe("You kept your code safe");
+    expect(card.moments.map((m) => m.title)).toEqual(["An unexpected call", "You refused"]);
+    expect(card.transcript.every((l) => l.who !== ("coach" as string))).toBe(true);
+    expect(JSON.stringify(card)).not.toContain("900123");
+    expect(JSON.stringify(card)).not.toContain("+447700");
+    expect(card.expiresAt - card.createdAt).toBe(30 * 86_400_000);
+    expect(card.story?.merchant).toBeTruthy();
+
+    const analysis = h.claude.requests.at(-1)!.body;
+    expect(analysis.stream).toBeFalsy();
+    expect(analysis.output_config.format.type).toBe("json_schema");
+    expect(JSON.stringify(analysis.messages)).not.toContain("900123");
+
+    expect(h.sms).toHaveLength(1);
+    expect(h.sms[0].body).toBe(
+      `Scam Gym scorecard: You kept your code safe\nSee your call, the red flags and tips: https://scam-gym.test/s/${"A".repeat(22)}`,
+    );
+  });
+
+  it("still texts the scorecard if the analysis fails", async () => {
+    const h = createHarness([{ text: ["Stay on the line."] }, { json: "not an object", stop: "refusal" }], {}, { scorecards: true });
+    await h.setup();
+    await h.say("No.");
+    await h.drill.onClose();
+    expect(h.scorecards[0].moments).toEqual([]);
+    expect(h.scorecards[0].headline).toBe("You hung up on the scammer. That's exactly the right move!");
+    expect(h.sms[0].body).toContain("https://scam-gym.test/s/");
   });
 });
 

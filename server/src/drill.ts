@@ -22,6 +22,8 @@ import {
 } from "./prompts";
 import { localeFor, pickScenario, type Scenario } from "./locale";
 import { timeOfYear } from "./season";
+import { analyseDrill, type Analysis } from "./analysis";
+import type { ScorecardRecord } from "./scorecard";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
 
 export type Phase = "scam" | "coach" | "done";
@@ -47,6 +49,8 @@ export interface DrillState {
   coachTranscript?: string;
   code?: string;
   codeSentAt?: number;
+  /** Caller turns since the code was texted: a refusal can't come before one. */
+  callerTurnsSinceCode?: number;
   scamTurns: number;
   /** Claude conversation for the current phase (append-only). */
   messages: BetaMessageParam[];
@@ -54,6 +58,8 @@ export interface DrillState {
   /** What the caller heard of our last reply before they interrupted it. */
   pendingInterruptNote?: string;
   scorecardSent: boolean;
+  /** What the coach chose for the scorecard; it is texted after the call. */
+  coachCard?: Scorecard;
 }
 
 export interface DrillStore {
@@ -75,6 +81,8 @@ export interface DrillDeps {
   scheduleHangup(delayMs: number): Promise<void>;
   now(): number;
   log(event: string, data?: Record<string, unknown>): void;
+  /** Store a scorecard page and return its private link (optional: without it, texts carry the scorecard). */
+  saveScorecard?(record: ScorecardRecord): Promise<string>;
   /** Random numbers for picking the scenario and fillers (tests pass a fixed one). */
   random?(): number;
   /** Optional: pre-compile the streaming path while the welcome greeting plays. */
@@ -140,7 +148,7 @@ const COACH_TOOLS: BetaToolUnion[] = [
   {
     name: "send_scorecard",
     description:
-      "Texts the caller a short scorecard for their drill. Use it once, near the end of the debrief.",
+      "Saves the caller's scorecard. As soon as they hang up, it is texted to them with a private link to a page showing their call with the red flags marked. Use it once, near the end of the debrief.",
     input_schema: {
       type: "object",
       properties: {
@@ -244,7 +252,7 @@ export class Drill {
       s.outcome = s.outcome ?? "hung_up";
     }
     if (!s.scorecardSent && s.outcome) {
-      await this.sendScorecard(s, fallbackScorecard(s.outcome));
+      await this.finishScorecard(s);
     }
     this.deps.log("drill.closed", {
       outcome: s.outcome,
@@ -344,6 +352,7 @@ export class Drill {
 
     if (s.phase === "scam") {
       s.scamTurns++;
+      if (s.codeSentAt) s.callerTurnsSinceCode = (s.callerTurnsSinceCode ?? 0) + 1;
       if (s.code && readOutCode(spokenDigits(text), s.code)) {
         this.deps.log("drill.code_read_out", { afterSeconds: Math.round((this.deps.now() - (s.codeSentAt ?? s.startedAt)) / 1000) });
         return this.startTurn((id) => this.endScam(s, "gave_code", id));
@@ -474,6 +483,9 @@ export class Drill {
             max_tokens: 1024,
             system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
             tools,
+            // One tool at a time: call 3's scammer sent the code and ended the
+            // drill in the same breath.
+            tool_choice: { type: "auto", disable_parallel_tool_use: true },
             messages: s.messages,
             // Cache the growing conversation too, so each turn re-reads it cheaply.
             cache_control: { type: "ephemeral" },
@@ -644,17 +656,30 @@ export class Drill {
       }
       case "end_drill": {
         const outcome: DrillOutcome = input.outcome === "stopped" ? "stopped" : "refused";
+        if (outcome === "refused" && s.codeSentAt && !s.callerTurnsSinceCode) {
+          // The caller hasn't even had a chance to answer about the code yet.
+          this.deps.log("drill.end_rejected", { reason: "no caller turn since the code" });
+          return {
+            result:
+              "Not yet: the caller hasn't refused to give you the code; they haven't even answered since you sent it. The drill continues. Wait for them, then ask for the code.",
+            isError: true,
+          };
+        }
         return { result: "Drill ended.", endScam: outcome };
       }
       case "send_scorecard": {
-        if (s.scorecardSent) return { result: "The scorecard was already sent." };
+        if (s.coachCard) return { result: "The scorecard is already saved." };
         const flags = Array.isArray(input.red_flags) ? input.red_flags.map(String).slice(0, 3) : [];
-        const ok = await this.sendScorecard(s, {
-          headline: String(input.headline ?? ""),
-          redFlags: flags,
-          tip: String(input.tip ?? ""),
-        });
-        return ok ? { result: "Scorecard sent." } : { result: "The text failed to send.", isError: true };
+        s.coachCard = {
+          headline: String(input.headline ?? "").slice(0, 160),
+          redFlags: flags.map((f) => f.slice(0, 120)),
+          tip: String(input.tip ?? "").slice(0, 200),
+        };
+        await this.deps.store.save(s);
+        return {
+          result:
+            "Scorecard saved. Tell them it will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags.",
+        };
       }
       case "end_call":
         return { result: "Hanging up.", hangUp: true };
@@ -683,6 +708,71 @@ export class Drill {
     s.transcript.push({ t: this.elapsed(s), who: "coach", text: handover });
     await this.deps.store.save(s);
     await this.runTurn(s, turnId);
+  }
+
+  /**
+   * After the call: mark the transcript's moments, store the scorecard page,
+   * and text the caller one message with the headline and the page's link.
+   * If the page can't be made, the text carries the scorecard itself.
+   */
+  private async finishScorecard(s: DrillState): Promise<void> {
+    const outcome = s.outcome!;
+    const locale = localeFor(s.callerNumber);
+    const fallback = fallbackScorecard(outcome);
+    const drillLines = s.transcript.filter(
+      (l): l is TranscriptLine & { who: "caller" | "scammer" } => l.who !== "coach",
+    );
+    let url: string | undefined;
+    let analysis: Analysis | undefined;
+    if (this.deps.saveScorecard && drillLines.length) {
+      try {
+        analysis = await analyseDrill(this.deps.llm, this.deps.settings.scammerModel, {
+          outcome,
+          transcript: drillLines.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`).join("\n"),
+          english: locale.region === "GB" ? "in British English" : "in American English",
+        });
+      } catch (err) {
+        this.deps.log("scorecard.analysis_failed", { error: String(err).slice(0, 200) });
+      }
+      const now = this.deps.now();
+      const sc = s.scenario;
+      const record: ScorecardRecord = {
+        v: 1,
+        createdAt: now,
+        expiresAt: now + this.deps.settings.scorecardDays * 86_400_000,
+        region: locale.region,
+        outcome,
+        headline: capitalise(s.coachCard?.headline || analysis?.headline || fallback.headline),
+        tip: s.coachCard?.tip || analysis?.tip || fallback.tip,
+        safeHelp: locale.safeHelpWritten,
+        seconds: Math.round((now - s.startedAt) / 1000),
+        story: sc && {
+          testCharge: locale.testChargeWritten,
+          testMerchant: sc.testMerchant,
+          amount: sc.charge.written,
+          merchant: sc.charge.merchant,
+          item: sc.charge.item,
+          season: sc.when?.season?.name,
+        },
+        moments: analysis?.moments ?? [],
+        transcript: drillLines.map((l) => ({ t: l.t, who: l.who, text: redact(l.text) })),
+      };
+      try {
+        url = await this.deps.saveScorecard(record);
+      } catch (err) {
+        this.deps.log("scorecard.save_failed", { error: String(err).slice(0, 200) });
+      }
+      this.deps.log("scorecard.saved", { page: Boolean(url), moments: record.moments.length });
+    }
+    if (url) {
+      const headline = s.coachCard?.headline || analysis?.headline || fallback.headline;
+      const body = `Scam Gym scorecard: ${headline}\nSee your call, the red flags and tips: ${url}`;
+      const res = await this.deps.sendSms(s.callerNumber, body);
+      if (res.ok) s.scorecardSent = true;
+      else this.deps.log("sms.failed", { kind: "scorecard", status: res.status, code: res.code, message: res.message });
+      return;
+    }
+    await this.sendScorecard(s, s.coachCard ?? fallback);
   }
 
   private async sendScorecard(s: DrillState, card: Scorecard): Promise<boolean> {
@@ -718,6 +808,10 @@ function fallbackScorecard(outcome: DrillOutcome): Scorecard {
     redFlags: ["an unexpected call about a payment", "pressure to act right now", "a request to read out a code"],
     tip: "Banks never need your one-time codes.",
   };
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function transcriptText(s: DrillState): string {

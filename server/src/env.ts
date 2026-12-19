@@ -6,6 +6,7 @@
 export interface Env {
   CALL_SESSION: DurableObjectNamespace;
   CALL_LIMITER: DurableObjectNamespace;
+  SCORECARDS: DurableObjectNamespace;
 
   // Secrets
   ANTHROPIC_API_KEY: string;
@@ -19,6 +20,9 @@ export interface Env {
   CLAUDE_MODEL?: string;
   SCAMMER_MODEL?: string;
   FILLER_AFTER_MS?: string;
+  /** Public origin of this Worker, for scorecard links. */
+  PUBLIC_BASE_URL?: string;
+  SCORECARD_DAYS?: string;
   CLAUDE_EFFORT?: string;
   SCAMMER_VOICE?: string;
   COACH_VOICE?: string;
@@ -50,6 +54,8 @@ export interface Settings {
   scammerModel: string;
   /** Say a short filler if the scammer's reply hasn't started after this long (0 = never). */
   fillerAfterMs: number;
+  /** Days a scorecard page lives before it deletes itself. */
+  scorecardDays: number;
   effort: "low" | "medium" | "high";
   /** Voices for UK drills (and any non-US number). */
   scammerVoice: string;
@@ -89,6 +95,7 @@ export function settings(env: Env): Settings {
     model: env.CLAUDE_MODEL || "claude-sonnet-5-5",
     scammerModel: env.SCAMMER_MODEL || env.CLAUDE_MODEL || "claude-sonnet-5-5",
     fillerAfterMs: nonNegativeInt(env.FILLER_AFTER_MS, 0),
+    scorecardDays: int(env.SCORECARD_DAYS, 30),
     effort,
     // ElevenLabs voices in Twilio's "ID-model-stability_similarity" form. The
     // coach defaults are Twilio's default voices for en-GB and en-US, so the

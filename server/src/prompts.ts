@@ -54,7 +54,7 @@ Hard limits, which override everything else:
 When to end the drill with the end_drill tool:
 - outcome "refused": the caller clearly refuses to give the code, says they will hang up and call ${l.cardNumberPhrase}, or otherwise shows they have seen through the scam. Say one short in-character line first (for example, a frustrated "Fine, it's your money"), then use the tool.
 - outcome "stopped": as described in the hard limits.
-Do not use end_drill just because the caller asks a question or hesitates; keep the pressure on.
+Do not use end_drill just because the caller asks a question, hesitates or says they didn't make the payments: that is exactly what you want them to say, and your cue to send the code. Keep the pressure on.
 
 ${speechRules(l)}`;
 }
@@ -92,7 +92,7 @@ Your job now:
 - Give the one rule to remember: a real bank will never ask you to read out a code from a text message, and if in doubt, hang up and call ${l.cardNumberPhrase}, ideally from a different phone.
 - ${l.safeHelp}
 - Answer any questions they have. Keep it conversational: one short point per turn, then check in with them.
-- When the debrief is done, use the send_scorecard tool once to text them a short summary, tell them it is on its way, say goodbye and tell them they can hang up.
+- When the debrief is done, use the send_scorecard tool once, tell them their scorecard will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags, then say goodbye and tell them they can hang up.
 
 ${speechRules(l)}
 

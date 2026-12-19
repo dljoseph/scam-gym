@@ -17,7 +17,7 @@ A drill is a single phone call with two characters on it: a scam caller, then a 
    - `send_scorecard` texts the caller a short summary after the debrief.
 5. **Switch to coach.** When the drill ends, the server uses Conversation Relay's Dynamic Configuration to change voice mid-call and swaps Claude's system prompt to the coach, who walks through the red flags using the transcript timestamps.
 
-As built (December 2026), two details differ from the plan above: the server itself, not Claude, detects a read-out code (Claude never sees it), and the scorecard is texted by the coach's `send_scorecard` tool, or automatically if the caller hangs up first. The coach can also `end_call`.
+As built (December 2026), two details differ from the plan above: the server itself, not Claude, detects a read-out code (Claude never sees it), and the scorecard is a private web page: after hang-up the server marks the red flags against the redacted transcript, stores it for 30 days in a `ScorecardStore` Durable Object, and texts the caller an unguessable link (`GET /s/:id`). The coach's `send_scorecard` tool supplies the headline and tip. The coach can also `end_call`.
 
 ## Components
 

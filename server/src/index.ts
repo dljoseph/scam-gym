@@ -4,12 +4,15 @@
 //   GET  /relay   Conversation Relay WebSocket, handed to the call's Durable Object.
 //   POST /call    "Call me" trigger for the web page: Twilio rings the visitor.
 //   POST /test-sms  Texts a number one fixed message, to check texts arrive.
+//   GET  /s/:id   A caller's scorecard page (private link from the end-of-call text).
 //   GET  /health  Liveness check.
 
 import { settings, voiceFor, type Env } from "./env";
 import type { CallLimiter } from "./limiter";
 import { localeFor } from "./locale";
 import { WELCOME_GREETING } from "./prompts";
+import { isScorecardId, renderMissingPage, renderScorecardPage } from "./scorecard";
+import type { ScorecardStore } from "./scorecard-store";
 import {
   conversationRelayTwiml,
   createOutboundCall,
@@ -22,6 +25,7 @@ import {
 
 export { CallSession } from "./call-session";
 export { CallLimiter } from "./limiter";
+export { ScorecardStore } from "./scorecard-store";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -42,6 +46,7 @@ export default {
           if (request.method === "OPTIONS") return corsPreflight(request, env);
           return request.method === "POST" ? await handleTestSms(request, env) : methodNotAllowed();
         default:
+          if (url.pathname.startsWith("/s/") && request.method === "GET") return await handleScorecard(url, env);
           return new Response("Not found", { status: 404 });
       }
     } catch (err) {
@@ -52,6 +57,25 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 // ---------------------------------------------------------------------------
+
+const PAGE_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "private, no-store",
+  "x-robots-tag": "noindex, nofollow",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+};
+
+async function handleScorecard(url: URL, env: Env): Promise<Response> {
+  const id = url.pathname.slice(3);
+  const home = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)[0];
+  const record = isScorecardId(id)
+    ? await (env.SCORECARDS.get(env.SCORECARDS.idFromName(id)) as DurableObjectStub<ScorecardStore>).read()
+    : undefined;
+  if (!record) return new Response(renderMissingPage(home), { status: 404, headers: PAGE_HEADERS });
+  return new Response(renderScorecardPage(record, home), { headers: PAGE_HEADERS });
+}
 
 async function handleTwiml(request: Request, env: Env): Promise<Response> {
   const form = await request.formData();
