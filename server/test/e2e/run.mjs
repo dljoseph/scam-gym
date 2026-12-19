@@ -265,9 +265,9 @@ try {
   check("unlock accepts the code and gives the drill number", unlock.status === 200 && unlockBody.drillNumber === "+17792047816", JSON.stringify(unlockBody));
   check("unlock sends CORS headers for the web page", unlock.headers.get("access-control-allow-origin") === "https://example.test");
   const callsBefore = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).length;
-  const noCode = await post("/call", { to: "+15550100177", consent: true });
+  const noCode = await post("/call", { to: "+12025550177", consent: true });
   check("call-me needs the access code", noCode.status === 401, `status ${noCode.status}`);
-  const noConsent = await post("/call", { to: "+15550100177", code: CODE });
+  const noConsent = await post("/call", { to: "+12025550177", code: CODE });
   check("call-me needs consent", noConsent.status === 400, `status ${noConsent.status}`);
   const smsNoCode = await post("/test-sms", { to: "+447700900555" });
   check("test-sms needs the access code", smsNoCode.status === 401, `status ${smsNoCode.status}`);
@@ -279,10 +279,10 @@ try {
   check("call-me rejects a non-international number", bad.status === 400);
   const premium = await callMe({ to: "+8821234567" });
   check("call-me rejects countries not on the allow list", premium.status === 400);
-  const ok = await callMe({ to: "+1 (555) 010-0199" }, { origin: "https://example.test" });
+  const ok = await callMe({ to: "+1 (202) 555-0199" }, { origin: "https://example.test" });
   const okBody = await ok.json();
   const callReq = twilioRequests.find((r) => r.path.endsWith("/Calls.json"));
-  check("call-me places an outbound call", ok.status === 200 && callReq?.form.To === "+15550100199" && callReq?.form.Url === `${BASE}/twiml`);
+  check("call-me places an outbound call", ok.status === 200 && callReq?.form.To === "+12025550199" && callReq?.form.Url === `${BASE}/twiml`);
   check("call-me sends CORS headers for the web page", ok.headers.get("access-control-allow-origin") === "https://example.test");
   check("call-me asks Twilio for status callbacks", callReq?.form.StatusCallback === `${BASE}/call-events`);
   const callBody = twilioRequests.find((r) => r.path.endsWith("/Calls.json"))?.raw ?? "";
@@ -307,10 +307,10 @@ try {
   const watch2 = await (await fetch(watchUrl)).json();
   check("a signed status callback moves the watch on", signedEvent.status === 204 && watch2.status?.stage === "ringing", JSON.stringify(watch2));
 
-  const parcel = await callMe({ to: "+15550100188", scam: "parcel" });
+  const parcel = await callMe({ to: "+12025550188", scam: "parcel" });
   const parcelReq = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).at(-1);
   check("call-me passes a chosen drill to the TwiML", parcel.status === 200 && parcelReq?.form.Url === `${BASE}/twiml?scam=parcel`);
-  const again = await callMe({ to: "+15550100199" });
+  const again = await callMe({ to: "+12025550199" });
   check("call-me rate-limits a number", again.status === 429, `status ${again.status}`);
 
   // 7. Inbound calls share the limits: the caller from step 1 has had today's drill.
