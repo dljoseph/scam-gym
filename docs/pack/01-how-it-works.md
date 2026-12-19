@@ -44,6 +44,8 @@ Scam Gym is for:
 
 Each drill is picked at random unless you choose one, and each is localised to your phone number: pounds, British English and "broadband" for a +44 number; dollars, American English and "internet service" for +1. Sophie also mentions the time of year (the Christmas run-up, the January sales), as real scammers do.
 
+> **Our red line:** Sophie never claims to be a real bank, courier, broadband provider or any other company. She only ever says "your bank", "the delivery team" or "your broadband provider". She may mention a well-known shop as the place a payment was made, but never as the caller. The coach then points out that she never said who she was, which is a red flag in itself. The [safety document](03-safety-and-ethics.md) explains how we enforce this and how it follows Twilio's rules.
+
 ## The parts, and what each one does
 
 ![The parts of Scam Gym. Twilio handles the phone call, the listening, the speaking and the texts. Our server on Cloudflare runs the drill. Claude writes what Sophie and the coach say.](diagrams/the-parts.svg)

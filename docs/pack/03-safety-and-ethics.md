@@ -10,6 +10,22 @@ status: December 2026
 
 > **In short:** practice only, by consent; no real organisations; nothing worth stealing; as little data as possible, deleted quickly; and hard limits so it can't be abused or run up a bill.
 
+<div class="redline">
+
+## Our red line: Sophie never pretends to be a real organisation
+
+Real scam callers borrow the name of a real bank, courier or broadband company. Scam Gym copies everything about them **except that**.
+
+- **She never says who she is.** Sophie only ever calls from "the fraud prevention team at your bank", "the delivery team" or "the technical support team at your broadband provider". If you ask which one, she deflects, as real scammers often do. She never names or imitates a real bank, courier, internet provider, tech company, person or phone number.
+- **Shops appear only as the scene, never as the caller.** She may say a payment was made at a well-known shop, or that your parcel is from one, because that is what makes real scam stories believable. She never claims to be from, work for or speak for any shop.
+- **The vagueness becomes the lesson.** Afterwards the coach points out that she never said which bank, courier or provider she was from, and that this is itself a red flag.
+
+**Why we hold this line.** Using a real company's name would be deceptive and unfair to that company. It would also break the rules we build on. Twilio's Acceptable Use Policy prohibits *"Creating a false identity or any attempt to mislead others as to the identity of the sender or the origin of any data or communications"*, and the hackathon rules require entrants to use third-party services in line with their terms. Our texts meet Twilio's Messaging Policy requirement that every message *"must clearly identify you ... as the sender"*: UK texts arrive from the sender name "ScamGym", and every text begins "Scam Gym practice drill".
+
+**How it is enforced.** Sophie's opening line in each drill is written by us, not by the AI, so the first words a caller hears never name a company. The rule is repeated in her instructions for every drill, and automated tests check it for the bank and parcel drills. Twilio's policies: [Acceptable Use Policy](https://www.twilio.com/en-us/legal/aup), [Messaging Policy](https://twilio.com/legal/messaging-policy).
+
+</div>
+
 ## Our six rules
 
 <div class="cards three">
@@ -68,10 +84,9 @@ Losing a drill is the point of practice. The coach is warm, explains why the tri
 
 ## 2. No real organisations
 
-- Sophie only ever says "your bank", "the delivery team" or "your broadband provider". If you ask which one, she deflects, as real scammers often do.
-- Well-known shops appear only as the place a payment was made or a parcel was ordered from (for example, "a payment at Amazon"), never as the caller. Sophie never claims to work for or speak for any shop.
+- See "Our red line" above: Sophie never claims to be a real bank, courier, provider or company, and shops appear only as the place a payment was made or a parcel was ordered from.
 - The scam stories copy patterns that UK Finance, Action Fraud, Ofcom and the US Federal Trade Commission already publish in public warnings. We teach nothing a criminal couldn't read in a fraud-awareness leaflet.
-- These rules are written into Sophie's instructions and checked by our automated tests.
+- These rules are written into Sophie's instructions for every drill.
 
 ## 3. Nothing worth stealing
 

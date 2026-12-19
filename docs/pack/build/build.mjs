@@ -87,6 +87,7 @@ function enhance() {
     const label = (bq.querySelector("strong")?.textContent ?? "").toLowerCase();
     if (/still changing|to confirm|in flux|placeholder/.test(label)) bq.classList.add("flux");
     else if (/warning|risk|watch out|important/.test(label)) bq.classList.add("warn");
+    else if (/our red line/.test(label)) bq.classList.add("warn");
     else if (/in short|why it matters|the point|key|tip/.test(label)) bq.classList.add("key");
   }
   // In a decisions document every H3 and what follows it becomes a card.

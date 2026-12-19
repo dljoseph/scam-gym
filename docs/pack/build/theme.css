@@ -154,3 +154,7 @@ figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 1.8mm; }
 
 /* GitHub shows these as plain HTML; in the PDF they are hidden */
 .gh-only { display: none; }
+
+/* The red-line principle box in the safety document */
+.redline { border: 1.5px solid var(--red); border-radius: 12px; padding: 1mm 5mm 2mm; margin: 4mm 0 5mm; background: #fff8f9; }
+.redline h2 { margin-top: 4mm; color: var(--red-ink); }
