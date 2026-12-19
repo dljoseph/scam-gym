@@ -52,6 +52,8 @@ export interface Env {
   SPEECH_TIMEOUT_MS?: string;
   MAX_CALL_SECONDS?: string;
   MAX_SCAM_TURNS?: string;
+  /** Caller turns Julie must keep pushing for before a refusal can end the drill. */
+  REFUSAL_TURNS?: string;
   ALLOWED_DIAL_PREFIXES?: string;
   CALLS_PER_NUMBER_PER_DAY?: string;
   CALLS_PER_DAY?: string;
@@ -97,6 +99,12 @@ export interface Settings {
   speechTimeoutMs?: number;
   maxCallSeconds: number;
   maxScamTurns: number;
+  /**
+   * Caller turns (counted from the code text, or from the start if no code
+   * was sent) before Julie may end the drill as "refused", so she pushes back
+   * a few times instead of giving up at the first "no". "Stop" is never held.
+   */
+  refusalTurns: number;
   /** Days a caller's memory is kept after their latest drill. */
   memoryDays: number;
 }
@@ -124,13 +132,13 @@ export function settings(env: Env): Settings {
     fillerAfterMs: nonNegativeInt(env.FILLER_AFTER_MS, 0),
     scorecardDays: int(env.SCORECARD_DAYS, 30),
     effort,
-    // ElevenLabs voices in Twilio's "ID-model-stability_similarity" form. The
+    // ElevenLabs voices in Twilio's "ID-model-speed_stability_similarity" form. The
     // coach defaults are Twilio's default voices for en-GB and en-US, so the
     // call always has a working voice even if the scammer's voice is rejected
     // (Twilio then keeps the previous voice).
-    scammerVoice: env.SCAMMER_VOICE || "ZF6FPAbjXT4488VcRRnw-flash_v2_5-1.0_0.4_0.8",
+    scammerVoice: env.SCAMMER_VOICE || "ZF6FPAbjXT4488VcRRnw-flash_v2_5-0.9_0.4_0.8",
     coachVoice: env.COACH_VOICE || "Fahco4VZzobUeiPqni1S-flash_v2_5-1.0_0.5_0.8",
-    scammerVoiceUs: env.SCAMMER_VOICE_US || "21m00Tcm4TlvDq8ikWAM-flash_v2_5-1.0_0.4_0.8",
+    scammerVoiceUs: env.SCAMMER_VOICE_US || "21m00Tcm4TlvDq8ikWAM-flash_v2_5-0.9_0.4_0.8",
     coachVoiceUs: env.COACH_VOICE_US || "UgBBYS2sOqTuMpoF3BR0-flash_v2_5-1.0_0.5_0.8",
     ttsProvider: env.TTS_PROVIDER || "ElevenLabs",
     transcriptionProvider: env.TRANSCRIPTION_PROVIDER || "Deepgram",
@@ -141,6 +149,7 @@ export function settings(env: Env): Settings {
     speechTimeoutMs: inRange(env.SPEECH_TIMEOUT_MS, 600, 5000),
     maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
     maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
+    refusalTurns: int(env.REFUSAL_TURNS, 3),
     memoryDays: int(env.MEMORY_DAYS, 90),
   };
 }

@@ -221,7 +221,7 @@ try {
 
   send({ type: "setup", sessionId: "VX1", callSid: CALL_SID, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: { scam: "bank" } });
   await waitFor((m) => m.type === "text" && m.last === true);
-  check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "ZF6FPAbjXT4488VcRRnw-flash_v2_5-1.0_0.4_0.8" && received[0].msg.language?.code === "en-GB");
+  check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "ZF6FPAbjXT4488VcRRnw-flash_v2_5-0.9_0.4_0.8" && received[0].msg.language?.code === "en-GB");
   check("speaks the opening line without naming a bank", received[1]?.msg.token?.includes("fraud prevention team at your bank"));
 
   // Caller's first turn: Claude texts the code and asks for it.
@@ -449,7 +449,7 @@ try {
     const smsBefore = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).length;
     wsB.send(JSON.stringify({ type: "setup", sessionId: "VXB", callSid: sidB, from: `client:${identity}`, to: "", direction: "inbound", customParameters: { scam: "tech", browser: BROWSER_ID, region: "US", watch: watchParam } }));
     for (let i = 0; i < 80 && !gotB.some((m) => m.type === "text" && m.last); i++) await sleep(50);
-    check("speaks in the American voice", gotB[0]?.type === "config" && gotB[0].language?.voice === "21m00Tcm4TlvDq8ikWAM-flash_v2_5-1.0_0.4_0.8");
+    check("speaks in the American voice", gotB[0]?.type === "config" && gotB[0].language?.voice === "21m00Tcm4TlvDq8ikWAM-flash_v2_5-0.9_0.4_0.8");
     wsB.send(JSON.stringify({ type: "prompt", voicePrompt: "Oh no, what's wrong with my router?", lang: "en-US", last: true }));
     let statusB;
     for (let i = 0; i < 60 && !statusB?.codeText; i++) {

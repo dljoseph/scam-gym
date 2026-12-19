@@ -119,7 +119,10 @@ const PAGE_HEADERS = {
 
 async function handleScorecard(url: URL, env: Env): Promise<Response> {
   const id = url.pathname.slice(3);
-  const home = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)[0];
+  // "Try another drill" lands on the try-it form, which unlocks itself with
+  // the access code the page keeps in localStorage.
+  const origin = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean)[0];
+  const home = origin ? `${origin.replace(/\/+$/, "")}/#try` : undefined;
   const record = isScorecardId(id)
     ? await (env.SCORECARDS.get(env.SCORECARDS.idFromName(id)) as DurableObjectStub<ScorecardStore>).read()
     : undefined;

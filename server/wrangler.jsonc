@@ -61,10 +61,12 @@
     "PUBLIC_BASE_URL": "https://scamgym.app",
     "SCORECARD_DAYS": "30",
     "CLAUDE_EFFORT": "low",
-    // ElevenLabs voice IDs. Coach: Twilio's default en-GB voice.
-    "SCAMMER_VOICE": "ZF6FPAbjXT4488VcRRnw-flash_v2_5-1.0_0.4_0.8",
+    // ElevenLabs voices as "ID-model-speed_stability_similarity". Coach:
+    // Twilio's default en-GB voice. Julie speaks at 0.9 (Twilio allows 0.7 to
+    // 1.2 on flash_v2_5), since 1.0 sounded hurried on a live call.
+    "SCAMMER_VOICE": "ZF6FPAbjXT4488VcRRnw-flash_v2_5-0.9_0.4_0.8",
     "COACH_VOICE": "Fahco4VZzobUeiPqni1S-flash_v2_5-1.0_0.5_0.8",
-    "SCAMMER_VOICE_US": "21m00Tcm4TlvDq8ikWAM-flash_v2_5-1.0_0.4_0.8",
+    "SCAMMER_VOICE_US": "21m00Tcm4TlvDq8ikWAM-flash_v2_5-0.9_0.4_0.8",
     "COACH_VOICE_US": "UgBBYS2sOqTuMpoF3BR0-flash_v2_5-1.0_0.5_0.8",
     "TTS_PROVIDER": "ElevenLabs",
     "TRANSCRIPTION_PROVIDER": "Deepgram",
@@ -76,6 +78,9 @@
     "SPEECH_TIMEOUT_MS": "1200",
     "MAX_CALL_SECONDS": "600",
     "MAX_SCAM_TURNS": "14",
+    // Julie keeps pushing for this many caller turns after the code text
+    // before she can give up on a refusal ("stop" always ends it at once).
+    "REFUSAL_TURNS": "3",
     // Guard rails for "Call me" and inbound calls (which share the counts):
     // drills a number a day, and drills a day in total (about $0.60 each).
     "ALLOWED_DIAL_PREFIXES": "+1,+44",

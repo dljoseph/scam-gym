@@ -439,7 +439,13 @@
   if (apiParam && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(apiParam)) API = apiParam;
 
   const $ = (id) => document.getElementById(id);
+  // The access code is kept in localStorage, so the scorecard page's "Try
+  // another drill" (often in a new tab) comes back unlocked. A refused code
+  // is forgotten at once.
   const STORE = "scamgym.code";
+  const saveCode = (code) => { try { localStorage.setItem(STORE, code); } catch (e) { /* storage off */ } };
+  const forgetCode = () => { try { localStorage.removeItem(STORE); sessionStorage.removeItem(STORE); } catch (e) { /* storage off */ } };
+  const savedCode = () => { try { return localStorage.getItem(STORE) || sessionStorage.getItem(STORE) || ""; } catch (e) { return ""; } };
   let accessCode = "";
   let pollTimer = 0;
   let watch = "";
@@ -470,12 +476,12 @@
     try {
       const { status, data } = await api("/unlock", { code });
       if (status !== 200 || !data.ok) {
-        sessionStorage.removeItem(STORE);
+        if (status === 401) forgetCode();
         if (!quiet) $("unlock-error").textContent = data.error || "Something went wrong. Please try again.";
         return;
       }
       accessCode = code;
-      sessionStorage.setItem(STORE, code);
+      saveCode(code);
       showForm(data);
     } catch (e) {
       if (!quiet) $("unlock-error").textContent = "Couldn't reach Scam Gym. Please check your connection and try again.";
@@ -561,7 +567,7 @@
   });
 
   function backToLock(data) {
-    sessionStorage.removeItem(STORE);
+    forgetCode();
     $("call-form").hidden = true;
     $("locked").hidden = false;
     $("unlock-error").textContent = data.error || "Please enter the access code again.";
@@ -873,7 +879,7 @@
     unlock(fromLink, false);
     $("try").scrollIntoView();
   } else {
-    const saved = sessionStorage.getItem(STORE);
+    const saved = savedCode();
     if (saved) { $("code").value = saved; unlock(saved, true); }
   }
 })();

@@ -241,6 +241,46 @@ describe("scam phase", () => {
     expect(spoken).toContain("Well done, you didn't give the code away.");
   });
 
+  it("makes Julie push back on an early refusal, then lets her give up (Darren's browser call)", async () => {
+    const refuse = { text: ["Fine, it's your money."], tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] };
+    const h = createHarness(
+      [
+        { text: ["I'm texting you a code now."], tools: [{ name: "send_security_code" }] },
+        { text: ["Let me know when it arrives."] },
+        refuse,
+        { text: ["Look, I'm only trying to stop that payment. Could you read me the code?"] },
+        { text: ["It goes through in ten minutes. Just the code, nothing else."] },
+        refuse,
+        { text: ["You did brilliantly."] },
+      ],
+      { refusalTurns: 3 },
+    );
+    await h.setup();
+    await h.say("No, that wasn't me.");
+    await h.say("You must think I'm a fool. You haven't even said which bank you're from.");
+    expect(h.stored?.phase).toBe("scam");
+    const result = (h.claude.requests[3].body.messages.at(-1).content as any[]).find((b) => b.type === "tool_result");
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain("don't give up at the first no");
+    expect(h.logs.find((l) => l.event === "drill.end_rejected")?.data).toMatchObject({ reason: "pushing back first", turns: 1 });
+
+    await h.say("No. I'm not reading anything out.");
+    expect(h.stored?.phase).toBe("scam");
+    await h.say("I said no. I'll ring my bank myself.");
+    expect(h.stored?.outcome).toBe("refused");
+    expect(h.stored?.phase).toBe("coach");
+  });
+
+  it("never holds back a stop, however early", async () => {
+    const h = createHarness(
+      [{ tools: [{ name: "end_drill", input: { outcome: "stopped", reason: "asked to stop" } }] }, { text: ["Okay, let's talk."] }],
+      { refusalTurns: 3 },
+    );
+    await h.setup();
+    await h.say("Stop, I want to end this.");
+    expect(h.stored?.outcome).toBe("stopped");
+  });
+
   it("times the drill out after too many caller turns", async () => {
     const h = createHarness([{ text: ["Go on."] }, { text: ["Go on."] }, { text: ["Debrief."] }], { maxScamTurns: 2 });
     await h.setup();

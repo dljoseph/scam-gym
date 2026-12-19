@@ -702,6 +702,18 @@ export class Drill {
             isError: true,
           };
         }
+        // A real fraud caller doesn't give up at the first "no", and the
+        // back-and-forth is the practice, so a refusal only ends the drill
+        // after a few caller turns. "Stop" and safety never wait.
+        const turns = s.codeSentAt ? (s.callerTurnsSinceCode ?? 0) : s.scamTurns;
+        if (outcome === "refused" && turns < this.deps.settings.refusalTurns) {
+          this.deps.log("drill.end_rejected", { reason: "pushing back first", turns });
+          return {
+            result:
+              "Not yet: real fraud callers don't give up at the first no, and the caller is here to practise holding firm. Stay in character and carry on naturally from what you've just said: answer their challenge or objection, add a little urgency or reassurance, and ask for the code again. Then stop and wait for them.",
+            isError: true,
+          };
+        }
         return { result: "Drill ended.", endScam: outcome };
       }
       case "send_scorecard": {
