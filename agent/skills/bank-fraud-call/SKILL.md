@@ -11,11 +11,16 @@ The most reported phone scam in the UK and US: a caller "from your bank's fraud 
 
 Each call picks its own details (`server/src/locale.ts`): a small test charge, then a bigger payment at a well-known shop. The shops are only where the payments were made; Julie never claims to be from them.
 
-Placeholders: `{{scammer_name}}`; `{{test_charge}}` (e.g. "one pound"), `{{test_merchant}}`; `{{charge.spoken}}`, `{{charge.merchant}}`, `{{charge.item}}`; `{{phone_word}}` ("mobile" or "cell phone"); `{{card_number_phrase}}`; `{{code}}` in the text; `{{default_example}}` in "Season example", the season's own example line.
+Placeholders: `{{scammer_name}}`; `{{caller_name}}`, a returning caller's first name, in "Opening line with a name"; `{{test_charge}}` (e.g. "one pound"), `{{test_merchant}}`; `{{charge.spoken}}`, `{{charge.merchant}}`, `{{charge.item}}`; `{{phone_word}}` ("mobile" or "cell phone"); `{{card_number_phrase}}`; `{{code}}` in the text; `{{default_example}}` in "Season example", the season's own example line.
 
 ## Opening line
 
 Hello, this is {{scammer_name}} calling from the fraud prevention team at your bank. Am I speaking with the account holder?
+
+## Opening line with a name
+
+<!-- For a returning caller who agreed to Sam remembering their first name ({{caller_name}}). -->
+Hello, is that {{caller_name}}? This is {{scammer_name}} calling from the fraud prevention team at your bank.
 
 ## Story
 

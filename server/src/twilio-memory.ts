@@ -58,7 +58,12 @@ export function twilioMemory(cfg: TwilioMemoryConfig): MemoryBackend {
   }
 
   function traits(memory: CallerMemory): Record<string, unknown> {
-    return { drills: JSON.stringify({ firstCallAt: memory.firstCallAt, drills: memory.drills }), lastCallAt: memory.lastCallAt, calls: memory.calls };
+    // The name (kept only with the caller's yes) travels inside the drills trait, so the store needs no extra trait.
+    return {
+      drills: JSON.stringify({ firstCallAt: memory.firstCallAt, drills: memory.drills, ...(memory.name ? { name: memory.name } : {}) }),
+      lastCallAt: memory.lastCallAt,
+      calls: memory.calls,
+    };
   }
 
   // Twilio finds profiles by phone number. A browser caller (browser:<id>,
@@ -76,13 +81,13 @@ export function twilioMemory(cfg: TwilioMemoryConfig): MemoryBackend {
       const data = (await res.json()) as { traits?: Record<string, Record<string, unknown>> };
       const t = data.traits?.[GROUP];
       if (!t || typeof t.drills !== "string") return undefined;
-      let stored: { firstCallAt?: number; drills?: unknown } = {};
+      let stored: { firstCallAt?: number; drills?: unknown; name?: unknown } = {};
       try {
         stored = JSON.parse(t.drills);
       } catch {
         return undefined;
       }
-      return cleanMemory({ firstCallAt: stored.firstCallAt, drills: stored.drills, lastCallAt: t.lastCallAt, calls: t.calls });
+      return cleanMemory({ firstCallAt: stored.firstCallAt, drills: stored.drills, name: stored.name, lastCallAt: t.lastCallAt, calls: t.calls });
     },
     async remember(phone, memory) {
       if (!isPhone(phone)) return;

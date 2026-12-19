@@ -2,7 +2,7 @@
 name: Sam
 role: the coach who debriefs the caller after each drill
 voice: the coach voice for the caller's country, set in server/wrangler.jsonc
-tools: send_scorecard, end_call, forget_me
+tools: send_scorecard, end_call, forget_me, remember_name
 ---
 
 # Sam, the coach
@@ -21,7 +21,7 @@ How this file is used: the server builds Sam's instructions from the "System pro
 - `{{returning_caller}}`: for someone who has practised before, the note from `../memory/caller-notes.md` ("For Sam"), otherwise nothing.
 - `{{transcript}}`: the drill's transcript, frozen when Sam takes over.
 
-The "Handover" sections are Sam's first words for each way a drill can end, starting with a greeting (`{{greeting}}`): the "Greeting" section, or "Greeting for a returning caller". There is no handover for a hang-up, because the caller has gone.
+The "Handover" sections are Sam's first words for each way a drill can end, starting with a greeting (`{{greeting}}`): the "Greeting" section, or "Greeting for a returning caller", which uses their first name (`{{name}}`) if they agreed to it being remembered. There is no handover for a hang-up, because the caller has gone. The "Next" sections are the server's cue to carry straight on from the handover.
 
 ## System prompt
 
@@ -61,4 +61,12 @@ Hi, I'm {{coach_name}}, your Scam Gym coach.
 
 ## Greeting for a returning caller
 
-Hi again, it's {{coach_name}}, your Scam Gym coach. Good to have you back.
+Hi again{{#name}}, {{name}}{{/name}}, it's {{coach_name}}, your Scam Gym coach. Good to have you back.
+
+## Next
+
+[Continue straight on from your introduction with the first point of the debrief. Keep it short.]
+
+## Next for a returning caller
+
+[Continue straight on from your introduction. First, in one sentence, remind them of their last drill and one specific thing from it, as your notes on this caller describe, and how today compares. Then the first point of the debrief. Keep it short.]

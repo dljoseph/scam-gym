@@ -3,6 +3,8 @@ import {
   addDrill,
   callerKey,
   cleanMemory,
+  cleanName,
+  deniesName,
   combinedMemory,
   drillMemoryFrom,
   MAX_DRILLS,
@@ -11,6 +13,7 @@ import {
   type CallerMemory,
   type MemoryBackend,
   type MemoryPort,
+  withoutName,
 } from "../src/memory";
 import { twilioMemory } from "../src/twilio-memory";
 import { createHarness } from "./helpers/harness";
@@ -254,6 +257,138 @@ describe("returning callers on a call", () => {
   });
 });
 
+describe("a remembered first name", () => {
+  const named: CallerMemory = { ...parcelMemory, name: "Darren" };
+
+  it("keeps only something that looks like a first name, capitalised", () => {
+    expect(cleanName(" darren. ")).toBe("Darren");
+    expect(cleanName("mary-jane")).toBe("Mary-jane");
+    expect(cleanName("Siân")).toBe("Siân");
+    expect(cleanName("Jean Luc")).toBe("Jean Luc");
+    expect(cleanName("O'Neill")).toBe("O'Neill");
+    for (const bad of ["", "   ", "4821", "Darren 2", "my name is Darren", "a@b.com", "x".repeat(31), 42, undefined]) expect(cleanName(bad)).toBeUndefined();
+  });
+
+  it("is kept with the drills, carried forward, replaced when they agree a new one, and checked when read back", () => {
+    const entry = { at: now, scam: "bank" as const, outcome: "refused" as const, goodMoves: [], missed: [] };
+    expect(addDrill(parcelMemory, entry).name).toBeUndefined();
+    expect(addDrill(parcelMemory, entry, "darren").name).toBe("Darren");
+    expect(addDrill(named, entry).name).toBe("Darren");
+    expect(addDrill(named, entry, "Daz").name).toBe("Daz");
+    expect(cleanMemory({ ...named, name: "Darren 4821" })?.name).toBeUndefined();
+    expect(cleanMemory(named)?.name).toBe("Darren");
+  });
+
+  it("is hidden from anything kept or shared after the call", () => {
+    expect(withoutName("Hello, is that Darren? Darren's not here.", "Darren")).toBe("Hello, is that [name]? [name]'s not here.");
+    expect(withoutName("Darrenson rang", "Darren")).toBe("Darrenson rang");
+    expect(withoutName("unchanged", undefined)).toBe("unchanged");
+  });
+
+  it("knows when whoever answered says they aren't that person", () => {
+    for (const no of ["No, this is his wife.", "Nope.", "No sorry", "He's not here, it's his son", "Wrong number", "It's her husband speaking"]) expect(deniesName(no), no).toBe(true);
+    for (const yes of ["Yes, speaking.", "Yeah, who's this?", "That's me", "Who's asking?", "Speaking, what's it about?"]) expect(deniesName(yes), yes).toBe(false);
+  });
+
+  it("has Julie ask for them by name, Sam welcome them by name and recall their last drill, and keeps the name off the scorecard", async () => {
+    const mem = fakeMemory(named);
+    const h = createHarness(
+      [
+        { text: ["Did you make this payment?"] },
+        { text: ["Fine, it's your money."], tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+        { text: ["Last time it was the parcel drill."] },
+      ],
+      {},
+      { memory: mem.port, random: () => 0, scorecards: true },
+    );
+    await h.setup("inbound", null);
+    expect(h.spokenSince(0)).toMatch(/^Hello, is that Darren\? This is Julie calling from/);
+    await h.say("Yes, speaking.");
+    const julie = h.claude.requests[0].body.system[0].text as string;
+    expect(julie).toContain("Their first name is Darren");
+    expect(julie).toContain("never say or hint that you know them");
+    await h.say("No, Darren will ring his bank himself.");
+    expect(h.spokenSince(0)).toContain("Hi again, Darren, it's Sam, your Scam Gym coach.");
+    const sam = h.claude.requests[2].body;
+    expect(sam.system[0].text).toContain("They asked you to remember them as Darren");
+    expect(sam.system[0].text).not.toContain("said they aren't Darren");
+    expect(sam.system[0].text).not.toMatch(/\{\{|\}\}/);
+    expect(julie).not.toMatch(/\{\{|\}\}/);
+    expect(sam.system[0].text).toContain("name their last drill and one thing from it");
+    expect(sam.system[0].text).toContain("and their name, for 90 days");
+    expect(sam.system[0].text).not.toContain("shall I remember your name");
+    expect(JSON.stringify(sam.messages)).toContain("remind them of their last drill");
+    await h.drill.onClose();
+    expect(mem.calls.remember[0].name).toBe("Darren");
+    const page = JSON.stringify(h.scorecards[0].transcript);
+    expect(page).toContain("is that [name]?");
+    expect(page).not.toContain("Darren");
+  });
+
+  it("drops the name when someone else answers", async () => {
+    const mem = fakeMemory(named);
+    const h = createHarness(
+      [{ text: ["Sorry, is the account holder there?"] }, { tools: [{ name: "end_drill", input: { outcome: "stopped", reason: "x" } }] }, { text: ["Okay."] }],
+      {},
+      { memory: mem.port, random: () => 0 },
+    );
+    await h.setup();
+    await h.say("No, this is his wife.");
+    await h.say("Stop please.");
+    expect(h.spokenSince(0)).toContain("Hi again, it's Sam");
+    expect(h.spokenSince(0)).not.toContain("Hi again, Darren");
+    expect(h.claude.requests[2].body.system[0].text).toContain("said they aren't Darren");
+    expect(h.claude.requests[2].body.system[0].text).not.toContain("They asked you to remember them as Darren");
+    expect(h.claude.requests[2].body.system[0].text).not.toMatch(/\{\{|\}\}/);
+  });
+
+  it("asks a caller who gave their name, and remembers it only once they say yes", async () => {
+    const mem = fakeMemory();
+    const h = createHarness(
+      [
+        { text: ["Thanks Darren."] },
+        { tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+        { text: ["Well done. Shall I remember your name?"] },
+        { tools: [{ name: "remember_name", input: { name: "darren" } }] },
+        { text: ["Will do, Darren."] },
+      ],
+      {},
+      { memory: mem.port, random: () => 0 },
+    );
+    await h.setup();
+    await h.say("Yes, this is Darren.");
+    await h.say("No, I'm not giving you anything.");
+    const sam = h.claude.requests[2].body;
+    expect(sam.system[0].text).toContain("shall I remember your name too");
+    expect(sam.tools.map((t: { name: string }) => t.name)).toContain("remember_name");
+    await h.say("Yes please.");
+    expect(JSON.stringify(h.claude.requests[4].body.messages)).toContain("next time Scam Gym will greet them as Darren");
+    await h.drill.onClose();
+    expect(mem.stored?.name).toBe("Darren");
+  });
+
+  it("keeps no name if they then ask to be forgotten", async () => {
+    const mem = fakeMemory();
+    const h = createHarness(
+      [
+        { tools: [{ name: "end_drill", input: { outcome: "stopped", reason: "x" } }] },
+        { tools: [{ name: "remember_name", input: { name: "Darren" } }] },
+        { text: ["Saved."] },
+        { tools: [{ name: "forget_me" }] },
+        { text: ["Gone."] },
+      ],
+      {},
+      { memory: mem.port },
+    );
+    await h.setup();
+    await h.say("I'm Darren. Stop the drill.");
+    await h.say("Yes, remember my name.");
+    await h.say("Actually, forget me.");
+    await h.drill.onClose();
+    expect(mem.calls.remember).toHaveLength(0);
+  });
+});
+
 describe("Twilio Conversation Memory", () => {
   function fakeTwilio(profile?: { id: string; traits: Record<string, Record<string, unknown>> }) {
     const requests: { method: string; url: string; body?: any; auth?: string }[] = [];
@@ -293,6 +428,17 @@ describe("Twilio Conversation Memory", () => {
     await known.backend.remember("+447700900123", parcelMemory);
     expect(known.requests[1]).toMatchObject({ method: "PATCH", url: "https://memory.test/v1/Stores/mem_store_test/Profiles/mem_profile_1" });
     expect(known.requests[1].body.traits.Contact).toBeUndefined();
+  });
+
+  it("keeps the name inside the drills trait and reads it back", async () => {
+    const named: CallerMemory = { ...parcelMemory, name: "Darren" };
+    const fresh = fakeTwilio();
+    await fresh.backend.remember("+447700900123", named);
+    const traits = fresh.requests[1].body.traits.ScamGym;
+    expect(JSON.parse(traits.drills).name).toBe("Darren");
+    expect(fresh.requests[2].body.summaries[0].content).not.toContain("Darren");
+    const back = fakeTwilio({ id: "mem_profile_1", traits: { ScamGym: traits } });
+    expect(await back.backend.recall("+447700900123")).toEqual(named);
   });
 
   it("deletes the profile to forget a caller", async () => {

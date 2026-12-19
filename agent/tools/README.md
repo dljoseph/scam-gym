@@ -12,6 +12,8 @@ Each file is one tool the model can call: what it does (for people), the exact d
 | [`end_drill`](end_drill.md) | Julie | Ends the scam and hands over to Sam |
 | [`send_scorecard`](send_scorecard.md) | Sam | Saves the scorecard texted after the call |
 | [`end_call`](end_call.md) | Sam | Hangs up after goodbye |
+| [`forget_me`](forget_me.md) | Sam | Deletes everything Scam Gym remembers about the caller |
+| [`remember_name`](remember_name.md) | Sam | Keeps the caller's first name for next time, only after they say yes |
 
 ## Services and MCP servers for people working on Scam Gym
 

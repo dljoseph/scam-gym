@@ -116,7 +116,7 @@ describe("the agent folder", () => {
 
   it("loads the tools each character may use, in order, with their schemas", () => {
     expect(toolsFor("identity/julie.md").map((t) => t.name)).toEqual(["send_security_code", "end_drill"]);
-    expect(toolsFor("identity/sam.md").map((t) => t.name)).toEqual(["send_scorecard", "end_call", "forget_me"]);
+    expect(toolsFor("identity/sam.md").map((t) => t.name)).toEqual(["send_scorecard", "end_call", "forget_me", "remember_name"]);
     const endDrill = toolsFor("identity/julie.md")[1];
     expect(endDrill.input_schema).toMatchObject({ required: ["outcome", "reason"], properties: { outcome: { enum: ["refused", "stopped"] } } });
   });
@@ -137,6 +137,8 @@ describe("the agent folder", () => {
 describe("the template rules", () => {
   it("fills values, dotted values and blocks, and never reads a value as a template", () => {
     expect(render("Hi {{a.b}}{{#c}}, c is on{{/c}}{{^d}}, no d{{/d}}", { a: { b: "{{x}}" }, c: "yes" })).toBe("Hi {{x}}, c is on, no d");
+    expect(render("{{#a}}A{{^b}} no b{{/b}}{{#b}} b{{/b}}{{/a}}", { a: "y", b: "" })).toBe("A no b");
+    expect(render("{{#a}}A{{^b}} no b{{/b}}{{/a}}", { b: "" })).toBe("");
   });
 
   it("fails loudly on a missing value", () => {

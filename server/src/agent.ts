@@ -18,6 +18,7 @@ import endDrillMd from "../../agent/tools/end_drill.md";
 import sendScorecardMd from "../../agent/tools/send_scorecard.md";
 import endCallMd from "../../agent/tools/end_call.md";
 import forgetMeMd from "../../agent/tools/forget_me.md";
+import rememberNameMd from "../../agent/tools/remember_name.md";
 import callerNotesMd from "../../agent/memory/caller-notes.md";
 
 import { type AgentDoc, jsonSection, listSection, parseDoc, render, section, type Vars } from "./agent-files";
@@ -41,6 +42,7 @@ export const AGENT_SOURCES: Record<string, string> = {
   "tools/send_scorecard.md": sendScorecardMd,
   "tools/end_call.md": endCallMd,
   "tools/forget_me.md": forgetMeMd,
+  "tools/remember_name.md": rememberNameMd,
   "memory/caller-notes.md": callerNotesMd,
 };
 

@@ -13,13 +13,24 @@ import type {
   MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { type Settings, voiceFor } from "./env";
-import { coachSystemPrompt, FALLBACK_LINE, handoverLine, SCAMMER_FILLERS, scammerSystemPrompt, type DrillOutcome } from "./prompts";
+import { coachSystemPrompt, FALLBACK_LINE, handoverLine, handoverNext, SCAMMER_FILLERS, scammerSystemPrompt, type DrillOutcome } from "./prompts";
 import { learnFromDrill, lessonsForJulie, lessonsForSam, worthLearningFrom, type LessonsPort, type Playbook } from "./lessons";
-import { addDrill, drillMemoryFrom, notesForJulie, notesForSam, pickScamFor, type CallerMemory, type MemoryPort } from "./memory";
+import {
+  addDrill,
+  cleanName,
+  deniesName,
+  drillMemoryFrom,
+  notesForJulie,
+  notesForSam,
+  pickScamFor,
+  withoutName,
+  type CallerMemory,
+  type MemoryPort,
+} from "./memory";
 import { toolsFor } from "./agent";
 import { isScamType, localeFor, pickScenario, type Locale, type Region, type Scenario } from "./locale";
 import { browserCallerKey, browserRegion, isBrowserId } from "./browser";
-import { scamScript } from "./scams";
+import { openingLine, scamScript } from "./scams";
 import { timeOfYear } from "./season";
 import { analyseDrill, type Analysis } from "./analysis";
 import type { ScorecardRecord, ScorecardStory } from "./scorecard";
@@ -72,6 +83,12 @@ export interface DrillState {
   memory?: CallerMemory;
   /** The caller asked to be forgotten: nothing about this call is remembered. */
   forgotten?: boolean;
+  /** Julie's opening asked for the caller by their remembered name. */
+  namedOpening?: boolean;
+  /** Whoever answered said they weren't the remembered name, so nobody uses it. */
+  nameDenied?: boolean;
+  /** The first name the caller agreed, on this call, to have remembered (remember_name). */
+  newName?: string;
   /** The drill's recent lessons when the call started, so prompts stay the same all call. */
   playbook?: Playbook;
 }
@@ -148,7 +165,8 @@ type RelayMessage = SetupMessage | PromptMessage | InterruptMessage | OtherMessa
 export const SCAM_TOOLS = toolsFor("identity/julie.md") as BetaToolUnion[];
 export const COACH_TOOLS = toolsFor("identity/sam.md") as BetaToolUnion[];
 /** Sam's tools when Scam Gym doesn't remember callers: there is nothing to forget. */
-const COACH_TOOLS_WITHOUT_MEMORY = COACH_TOOLS.filter((t) => (t as { name?: string }).name !== "forget_me");
+const MEMORY_TOOLS = ["forget_me", "remember_name"];
+const COACH_TOOLS_WITHOUT_MEMORY = COACH_TOOLS.filter((t) => !MEMORY_TOOLS.includes((t as { name?: string }).name ?? ""));
 
 /** Strips a matching acknowledgement from the start of the reply after a filler. */
 const LEADING_ACK = /^\s*(?:okay|ok|right|alright|all right|mm-hm|mhm|mm|i see|sure)\b[,.!?]*\s*/i;
@@ -359,7 +377,8 @@ export class Drill {
         return undefined;
       });
     }
-    const opening = scamScript(locale, scenario).opening;
+    // A returning caller who let Sam remember their first name is asked for by it.
+    const opening = openingLine(locale, scenario, memory?.name);
     const s: DrillState = {
       callSid: msg.callSid,
       sessionId: msg.sessionId,
@@ -377,6 +396,7 @@ export class Drill {
       transcript: [],
       scorecardSent: false,
       ...(memory ? { memory } : {}),
+      ...(memory?.name ? { namedOpening: true } : {}),
       ...(playbook ? { playbook } : {}),
     };
     this.state = s;
@@ -393,6 +413,7 @@ export class Drill {
       ...(scenario.type === "parcel" ? { shop: scenario.shop, fee: scenario.fee.name } : {}),
       season: scenario.when?.season?.name ?? null,
       returning: Boolean(memory),
+      named: Boolean(memory?.name),
     });
     await this.deps.warmUp?.().catch((err) => this.deps.log("warmup.failed", { error: String(err) }));
   }
@@ -415,6 +436,11 @@ export class Drill {
 
     if (s.phase === "scam") {
       s.scamTurns++;
+      // "Is that Darren?" "No, it's his wife": then neither Julie nor Sam uses the name.
+      if (s.namedOpening && s.scamTurns === 1 && deniesName(text)) {
+        s.nameDenied = true;
+        this.deps.log("memory.name_denied");
+      }
       if (s.codeSentAt) s.callerTurnsSinceCode = (s.callerTurnsSinceCode ?? 0) + 1;
       if (s.code && readOutCode(spokenDigits(text), s.code)) {
         this.deps.log("drill.code_read_out", { afterSeconds: Math.round((this.deps.now() - (s.codeSentAt ?? s.startedAt)) / 1000) });
@@ -498,8 +524,9 @@ export class Drill {
         ? scammerSystemPrompt(locale, scenario, notesForJulie(s.memory, s.startedAt, locale.region), lessonsForJulie(scenario.type, s.playbook))
         : // Frozen at the handover, so the system prompt (and its cache) stays the same all debrief.
           coachSystemPrompt(locale, scenario, s.outcome ?? "timed_out", s.coachTranscript ?? transcriptText(s), {
-            returningCaller: notesForSam(s.memory, s.startedAt, locale.region),
+            returningCaller: notesForSam(s.memory, s.startedAt, locale.region, s.nameDenied),
             memoryDays: this.deps.memory && !s.forgotten ? this.deps.memoryDays : undefined,
+            name: s.memory?.name,
             learned: lessonsForSam(scenario.type, s.playbook),
             browser: s.browser,
           });
@@ -771,9 +798,20 @@ export class Drill {
             : "Scorecard saved. Tell them it will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags.",
         };
       }
+      case "remember_name": {
+        if (!this.deps.memory) return { result: "Scam Gym doesn't keep anything about callers between calls, so it can't remember their name. Tell them so." };
+        if (s.forgotten) return { result: "They asked to be forgotten on this call, so nothing is kept, including their name. Tell them so." };
+        const name = cleanName(input.name);
+        if (!name) return { result: "That doesn't look like a first name, so nothing was kept. Don't try again unless they tell you their first name.", isError: true };
+        s.newName = name;
+        await this.deps.store.save(s);
+        this.deps.log("memory.name_agreed");
+        return { result: `Saved: next time Scam Gym will greet them as ${name}. Confirm it in a few words.` };
+      }
       case "forget_me": {
         s.forgotten = true;
         s.memory = undefined;
+        s.newName = undefined;
         await this.deps.store.save(s);
         if (!this.deps.memory) return { result: "Scam Gym doesn't keep anything about callers between calls. Tell them so." };
         try {
@@ -804,11 +842,12 @@ export class Drill {
     this.deps.log("drill.ended", { outcome, scamTurns: s.scamTurns, seconds: this.elapsed(s) });
     void this.report(s, { stage: "coach", outcome });
 
-    const handover = handoverLine(outcome, Boolean(s.memory));
+    const returning = Boolean(s.memory);
+    const handover = handoverLine(outcome, returning, s.nameDenied ? undefined : s.memory?.name);
     s.messages = [
       { role: "user", content: "[The drill has just ended and you have taken over the call. Start the debrief.]" },
       { role: "assistant", content: handover },
-      { role: "user", content: "[Continue straight on from your introduction with the first point of the debrief. Keep it short.]" },
+      { role: "user", content: handoverNext(returning) },
     ];
     this.switchVoice(s, "coach");
     // The scripted handover plays while Claude writes the first debrief point.
@@ -839,7 +878,7 @@ export class Drill {
         analysis = await analyseDrill(this.deps.llm, this.deps.settings.scammerModel, {
           outcome,
           context: script.analysis,
-          transcript: drillLines.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`).join("\n"),
+          transcript: drillLines.map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${this.hidden(s, l.text)}`).join("\n"),
           english: locale.region === "GB" ? "in British English" : "in American English",
         });
       } catch (err) {
@@ -860,7 +899,7 @@ export class Drill {
         seconds: Math.round((now - s.startedAt) / 1000),
         story: storyFor(locale, sc),
         moments: analysis?.moments ?? [],
-        transcript: drillLines.map((l) => ({ t: l.t, who: l.who, text: redact(l.text) })),
+        transcript: drillLines.map((l) => ({ t: l.t, who: l.who, text: this.hidden(s, l.text) })),
       };
       try {
         url = await this.deps.saveScorecard(record);
@@ -901,7 +940,7 @@ export class Drill {
         outcome: s.outcome!,
         transcript: s.transcript
           .filter((l) => l.who !== "coach")
-          .map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${redact(l.text)}`)
+          .map((l) => `[${l.t.toFixed(1)}s] ${l.who}: ${this.hidden(s, l.text)}`)
           .join("\n"),
         moments: analysis?.moments ?? [],
         now: this.deps.now(),
@@ -913,6 +952,11 @@ export class Drill {
     }
   }
 
+  /** Digits hidden, and the caller's remembered or agreed name too, for anything kept or shared after the call. */
+  private hidden(s: DrillState, text: string): string {
+    return withoutName(withoutName(redact(text), s.memory?.name), s.newName);
+  }
+
   /** After the call: add this drill to what Scam Gym remembers, unless the caller asked us to forget them. */
   private async rememberDrill(s: DrillState, analysis: Analysis | undefined): Promise<void> {
     if (!this.deps.memory || s.forgotten || !s.outcome || !s.scenario) return;
@@ -920,8 +964,8 @@ export class Drill {
     if (!s.transcript.some((l) => l.who === "caller")) return;
     const entry = drillMemoryFrom(s.startedAt, s.scenario.type, s.outcome, analysis?.moments ?? []);
     try {
-      await this.deps.memory.remember(s.callerNumber, addDrill(s.memory, entry));
-      this.deps.log("memory.remembered", { calls: (s.memory?.calls ?? 0) + 1, scam: entry.scam, outcome: entry.outcome });
+      await this.deps.memory.remember(s.callerNumber, addDrill(s.memory, entry, s.newName));
+      this.deps.log("memory.remembered", { calls: (s.memory?.calls ?? 0) + 1, scam: entry.scam, outcome: entry.outcome, named: Boolean(s.newName ?? s.memory?.name) });
     } catch (err) {
       this.deps.log("memory.remember_failed", { error: String(err).slice(0, 200) });
     }
