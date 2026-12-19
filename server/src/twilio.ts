@@ -108,6 +108,8 @@ export interface RelayTwimlOptions {
   /** Longest silence before a turn is forced to end, in ms (Twilio's default 2000 with turn detection). */
   speechTimeoutMs?: number;
   hints: string;
+  /** Custom parameters, passed to the WebSocket in the setup message. */
+  parameters?: Record<string, string>;
 }
 
 export function conversationRelayTwiml(o: RelayTwimlOptions): string {
@@ -134,7 +136,11 @@ export function conversationRelayTwiml(o: RelayTwimlOptions): string {
   const attrText = Object.entries(attrs)
     .map(([k, v]) => `${k}="${escapeXml(v)}"`)
     .join(" ");
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay ${attrText} /></Connect></Response>`;
+  const params = Object.entries(o.parameters ?? {})
+    .map(([k, v]) => `<Parameter name="${escapeXml(k)}" value="${escapeXml(v)}" />`)
+    .join("");
+  const relay = params ? `<ConversationRelay ${attrText}>${params}</ConversationRelay>` : `<ConversationRelay ${attrText} />`;
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect>${relay}</Connect></Response>`;
 }
 
 export function sayAndHangupTwiml(message: string): string {

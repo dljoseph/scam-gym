@@ -140,17 +140,20 @@ try {
 
   // 1. Twilio's voice webhook, signed like Twilio signs it.
   const params = { CallSid: CALL_SID, AccountSid: vars.TWILIO_ACCOUNT_SID, From: CALLER, To: "+15555550100", Direction: "inbound" };
-  const signature = twilio.getExpectedTwilioSignature(AUTH_TOKEN, `${BASE}/twiml`, params);
-  const unsigned = await fetch(`${BASE}/twiml`, { method: "POST", body: new URLSearchParams(params) });
+  // The "Call me" form chooses the drill with ?scam=; Twilio signs the full URL.
+  const TWIML_URL = `${BASE}/twiml?scam=bank`;
+  const signature = twilio.getExpectedTwilioSignature(AUTH_TOKEN, TWIML_URL, params);
+  const unsigned = await fetch(TWIML_URL, { method: "POST", body: new URLSearchParams(params) });
   check("rejects an unsigned webhook", unsigned.status === 403, `status ${unsigned.status}`);
 
-  const twimlRes = await fetch(`${BASE}/twiml`, {
+  const twimlRes = await fetch(TWIML_URL, {
     method: "POST",
     headers: { "x-twilio-signature": signature },
     body: new URLSearchParams(params),
   });
   const twiml = await twimlRes.text();
   check("returns ConversationRelay TwiML", twimlRes.ok && twiml.includes("<ConversationRelay "), `status ${twimlRes.status}`);
+  check("TwiML passes the chosen drill to the socket", twiml.includes('<Parameter name="scam" value="bank" />'));
   const relayUrl = twiml.match(/url="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&");
   check("TwiML points at the signed relay URL", !!relayUrl && relayUrl.startsWith(`ws://127.0.0.1:${WORKER_PORT}/relay?call=${CALL_SID}`));
 
@@ -191,7 +194,7 @@ try {
     });
   const send = (m) => ws.send(JSON.stringify(m));
 
-  send({ type: "setup", sessionId: "VX1", callSid: CALL_SID, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: {} });
+  send({ type: "setup", sessionId: "VX1", callSid: CALL_SID, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: { scam: "bank" } });
   await waitFor((m) => m.type === "text" && m.last === true);
   check("switches to the scammer voice", received[0]?.msg.type === "config" && received[0].msg.language?.voice === "ZF6FPAbjXT4488VcRRnw-flash_v2_5-1.0_0.4_0.8" && received[0].msg.language?.code === "en-GB");
   check("speaks the opening line without naming a bank", received[1]?.msg.token?.includes("fraud prevention team at your bank"));
@@ -262,6 +265,9 @@ try {
   const callReq = twilioRequests.find((r) => r.path.endsWith("/Calls.json"));
   check("call-me places an outbound call", ok.status === 200 && callReq?.form.To === "+15550100199" && callReq?.form.Url === `${BASE}/twiml`);
   check("call-me sends CORS headers for the web page", ok.headers.get("access-control-allow-origin") === "https://example.test");
+  const parcel = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100188", scam: "parcel" }) });
+  const parcelReq = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).at(-1);
+  check("call-me passes a chosen drill to the TwiML", parcel.status === 200 && parcelReq?.form.Url === `${BASE}/twiml?scam=parcel`);
   const again = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100199" }) });
   check("call-me rate-limits a number", again.status === 429, `status ${again.status}`);
 
