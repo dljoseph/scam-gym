@@ -17,8 +17,8 @@
   <!-- Web page -->
   <rect x="60" y="640" width="230" height="150" rx="18" fill="#121f45" stroke="#c7cfe3" stroke-width="1.5"/>
   <text x="175" y="690" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">"Call me" page</text>
-  <text x="175" y="722" fill="#a9b3cc" font-size="16" text-anchor="middle">Static site</text>
-  <text x="175" y="746" fill="#a9b3cc" font-size="16" text-anchor="middle">(Hostinger)</text>
+  <text x="175" y="722" fill="#a9b3cc" font-size="16" text-anchor="middle">scamgym.app</text>
+  <text x="175" y="746" fill="#a9b3cc" font-size="16" text-anchor="middle">(static, same Worker)</text>
 
   <!-- Twilio -->
   <rect x="400" y="170" width="440" height="620" rx="22" fill="#1a0f1d" stroke="#f22f46" stroke-width="2.5"/>

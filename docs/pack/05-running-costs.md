@@ -6,11 +6,11 @@ status: "December 2026. Prices are Twilio's and Anthropic's published pay-as-you
 
 # Running costs
 
-<p class="lede">A five-minute drill to a UK mobile costs about 65 US cents, roughly 50p. There is no fixed cost beyond a $1.15-a-month phone number, because the server runs on Cloudflare's free plan and the web page uses hosting we already pay for.</p>
+<p class="lede">A five-minute drill to a UK mobile costs about 65 US cents, roughly 50p. The only fixed costs are a $1.15-a-month phone number and a $14.20-a-year domain name, because the server, which also serves the web page, runs on Cloudflare's free plan.</p>
 
 <div class="stats">
 <div class="stat"><b>$0.65</b><span>per five-minute drill to a UK mobile</span></div>
-<div class="stat"><b>$1.15</b><span>a month in fixed costs</span></div>
+<div class="stat"><b>$2.33</b><span>a month in fixed costs</span></div>
 <div class="stat"><b>$0</b><span>for the server, on Cloudflare's free plan</span></div>
 <div class="stat"><b>£2,300</b><span>average loss per UK scam case</span></div>
 </div>
@@ -43,9 +43,10 @@ A drill is a few thousand tokens per reply, and most of each request is the same
 | --- | --- | --- |
 | Twilio US phone number | $1.15 a month | The drill number, +1 779 204 7816 |
 | Cloudflare Workers, free plan | $0 | Its daily allowances cover a few hundred calls a day, well above our cap of 50 |
-| Web page hosting | $0 extra | Uses a hosting plan we already have |
+| Web page | $0 | Static files served by the same Cloudflare Worker |
+| Domain name, scamgym.app | $14.20 a year | About $1.18 a month ($8.20 for the first year) |
 | Anthropic API | Pay as you go | A dedicated workspace with a $20 monthly spending cap |
-| **Total fixed** | **$1.15 a month** | |
+| **Total fixed** | **about $2.33 a month** | |
 
 ## Keeping it live through judging
 
