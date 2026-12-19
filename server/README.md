@@ -88,8 +88,8 @@ npm run typecheck
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | The coach's model, and the default for the scammer. |
 | `SCAMMER_MODEL` | `claude-haiku-5-5` | The scammer's model. |
 | `FILLER_AFTER_MS` | `1000` | `0` turns the filler off. |
-| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the `v4` model | ElevenLabs voice in Twilio's `ID-model-stability_similarity` form. Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
-| `SCAMMER_VOICE_US` / `COACH_VOICE_US` | ElevenLabs "Rachel" / Twilio's default en-US voice, both on `v4` | Voices for +1 numbers. |
+| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the low-latency `flash_v2_5` model | ElevenLabs voice in Twilio's `ID-model-speed_stability_similarity` form (`v4` voices take `ID-v4-stability_similarity`: more expressive, but slower to start speaking). Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
+| `SCAMMER_VOICE_US` / `COACH_VOICE_US` | ElevenLabs "Rachel" / Twilio's default en-US voice, both on `flash_v2_5` | Voices for +1 numbers. |
 | `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `ElevenLabs`, `Deepgram`, `nova-3-general` | The language (en-GB or en-US) follows the drilled number: +1 is US, anything else UK. |
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
