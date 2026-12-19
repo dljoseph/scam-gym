@@ -50,7 +50,7 @@
     "SPEECH_MODEL": "nova-3-general",
     "TURN_DETECTION": "true",
     // End the caller's turn a little sooner than Twilio's defaults (0.8 and
-    // 2000 ms), so Sophie answers faster after a pause.
+    // 2000 ms), so Julie answers faster after a pause.
     "TURN_EOT_THRESHOLD": "0.7",
     "SPEECH_TIMEOUT_MS": "1200",
     "MAX_CALL_SECONDS": "600",

@@ -26,7 +26,7 @@ export interface ScorecardRecord {
   transcript: { t: number; who: "caller" | "scammer"; text: string }[];
 }
 
-/** The story Sophie told, for the page's story card. Records without `scam` are bank drills. */
+/** The story Julie told, for the page's story card. Records without `scam` are bank drills. */
 export type ScorecardStory =
   | { scam?: "bank"; testCharge: string; testMerchant: string; amount: string; merchant: string; item: string; season?: string }
   | { scam: "parcel"; parcelWord: string; shop: string; fee: string; feeName: string; feeWhy: string; season?: string }
@@ -114,7 +114,7 @@ export function renderScorecardPage(r: ScorecardRecord, homeUrl?: string): strin
     const next = r.transcript[i + 1];
     rows.push(`<li class="line ${line.who}">
   <span class="ts">${clock(line.t)}</span>
-  <div class="bubble"><span class="who">${line.who === "scammer" ? "Sophie, the scammer" : "You"}</span>${esc(line.text)}</div>
+  <div class="bubble"><span class="who">${line.who === "scammer" ? "Julie, the scammer" : "You"}</span>${esc(line.text)}</div>
 </li>`);
     takeUpTo(next ? next.t - 0.001 : Number.POSITIVE_INFINITY);
   });
@@ -122,7 +122,7 @@ export function renderScorecardPage(r: ScorecardRecord, homeUrl?: string): strin
 
   const story = r.story
     ? `<section class="card story">
-  <h2>The story Sophie told</h2>
+  <h2>The story Julie told</h2>
   ${storyHtml(r.story)}
 </section>`
     : "";
