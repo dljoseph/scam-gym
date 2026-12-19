@@ -20,6 +20,7 @@ import { timeOfYear } from "./season";
 import { analyseDrill, type Analysis } from "./analysis";
 import type { ScorecardRecord, ScorecardStory } from "./scorecard";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
+import type { WatchUpdate } from "./watch";
 
 export type Phase = "scam" | "coach" | "done";
 
@@ -36,6 +37,8 @@ export interface DrillState {
   /** The caller's own number: the only number we ever text. */
   callerNumber: string;
   startedAt: number;
+  /** Placed by "Call me": the web page that placed it is watching its progress. */
+  outbound?: boolean;
   phase: Phase;
   /** This call's drill and story: which shops, fees and amounts the scammer mentions. */
   scenario?: Scenario;
@@ -82,6 +85,8 @@ export interface DrillDeps {
   random?(): number;
   /** Optional: pre-compile the streaming path while the welcome greeting plays. */
   warmUp?(): Promise<void>;
+  /** Optional: tell the web page that placed the call how the drill is going. */
+  report?(callSid: string, update: WatchUpdate): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +261,7 @@ export class Drill {
       scamTurns: s.scamTurns,
     });
     s.phase = "done";
+    await this.report(s, { stage: "ended", outcome: s.outcome });
     // Nothing about the call outlives it.
     await this.deps.store.clear();
     this.state = undefined;
@@ -271,6 +277,16 @@ export class Drill {
       if (sc && !sc.type) (sc as { type: string }).type = "bank";
     }
     return this.state;
+  }
+
+  /** Progress for the watching web page (outbound calls only). Never fails the call. */
+  private async report(s: DrillState, update: WatchUpdate): Promise<void> {
+    if (!s.outbound || !this.deps.report) return;
+    try {
+      await this.deps.report(s.callSid, update);
+    } catch (err) {
+      this.deps.log("watch.report_failed", { error: String(err).slice(0, 200) });
+    }
   }
 
   private send(message: Record<string, unknown>): void {
@@ -319,6 +335,7 @@ export class Drill {
       sessionId: msg.sessionId,
       callerNumber,
       startedAt,
+      outbound,
       phase: "scam",
       scenario,
       scamTurns: 0,
@@ -335,6 +352,7 @@ export class Drill {
     this.speak(opening, true);
     s.transcript.push({ t: this.elapsed(s), who: "scammer", text: opening });
     await this.deps.store.save(s);
+    void this.report(s, { stage: "scam", scam: scenario.type });
     this.deps.log("drill.started", {
       direction: msg.direction ?? "unknown",
       scam: scenario.type,
@@ -651,8 +669,11 @@ export class Drill {
         const code = generateCode();
         const locale = localeFor(s.callerNumber);
         const script = scamScript(locale, (s.scenario ??= pickScenario(locale, this.deps.random)));
-        const sms = await this.deps.sendSms(s.callerNumber, script.codeText(code));
+        const codeText = script.codeText(code);
+        const sms = await this.deps.sendSms(s.callerNumber, codeText);
         s.codeSentAt = this.deps.now();
+        // The page shows the same text, for testers whose texts don't arrive.
+        void this.report(s, { stage: "code", codeText, codeTextSent: sms.ok });
         if (sms.ok) s.code = code;
         else this.deps.log("sms.failed", { kind: "code", status: sms.status, code: sms.code, message: sms.message });
         // The scammer is told the same either way, so a failed text never
@@ -703,6 +724,7 @@ export class Drill {
     s.phase = "coach";
     s.coachTranscript = transcriptText(s);
     this.deps.log("drill.ended", { outcome, scamTurns: s.scamTurns, seconds: this.elapsed(s) });
+    void this.report(s, { stage: "coach", outcome });
 
     const handover = COACH_HANDOVER_LINES[outcome];
     s.messages = [
@@ -768,6 +790,7 @@ export class Drill {
         this.deps.log("scorecard.save_failed", { error: String(err).slice(0, 200) });
       }
       this.deps.log("scorecard.saved", { page: Boolean(url), moments: record.moments.length, scam: sc.type });
+      if (url) await this.report(s, { scorecardUrl: url });
     }
     if (url) {
       const headline = s.coachCard?.headline || analysis?.headline || fallback.headline;

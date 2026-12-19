@@ -75,7 +75,7 @@ const twilioApi = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
-    twilioRequests.push({ path: req.url, auth: req.headers.authorization, form: Object.fromEntries(new URLSearchParams(body)) });
+    twilioRequests.push({ path: req.url, auth: req.headers.authorization, raw: body, form: Object.fromEntries(new URLSearchParams(body)) });
     res.writeHead(201, { "content-type": "application/json" });
     res.end(JSON.stringify({ sid: req.url.includes("Calls") ? "CA" + "9".repeat(32) : "SM" + "9".repeat(32) }));
   });
@@ -99,7 +99,10 @@ const vars = {
   ALLOWED_ORIGINS: "https://example.test",
   PUBLIC_BASE_URL: BASE,
   CALLS_PER_NUMBER_PER_DAY: "1",
+  ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
+  WRONG_CODES_PER_DAY: "4",
 };
+const CODE = "e2e test code";
 const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
 for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
 const worker = spawn("npx", args, {
@@ -252,27 +255,75 @@ try {
   const missing = await fetch(`${BASE}/s/AAAAAAAAAAAAAAAAAAAAAA`);
   check("unknown scorecard links 404", missing.status === 404, `status ${missing.status}`);
 
-  // 4. "Call me" trigger.
-  const bad = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "07700 900123" }) });
+  // 4. The judges' gate.
+  const post = (path, body, headers = {}) =>
+    fetch(`${BASE}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const unlockWrong = await post("/unlock", { code: "not-the-code" });
+  check("unlock rejects a wrong access code", unlockWrong.status === 401, `status ${unlockWrong.status}`);
+  const unlock = await post("/unlock", { code: CODE }, { origin: "https://example.test" });
+  const unlockBody = await unlock.json();
+  check("unlock accepts the code and gives the drill number", unlock.status === 200 && unlockBody.drillNumber === "+17792047816", JSON.stringify(unlockBody));
+  check("unlock sends CORS headers for the web page", unlock.headers.get("access-control-allow-origin") === "https://example.test");
+  const callsBefore = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).length;
+  const noCode = await post("/call", { to: "+15550100177", consent: true });
+  check("call-me needs the access code", noCode.status === 401, `status ${noCode.status}`);
+  const noConsent = await post("/call", { to: "+15550100177", code: CODE });
+  check("call-me needs consent", noConsent.status === 400, `status ${noConsent.status}`);
+  const smsNoCode = await post("/test-sms", { to: "+447700900555" });
+  check("test-sms needs the access code", smsNoCode.status === 401, `status ${smsNoCode.status}`);
+  check("nothing is dialled without the code and consent", twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).length === callsBefore);
+
+  // 5. "Call me" trigger.
+  const callMe = (body, headers) => post("/call", { code: CODE, consent: true, ...body }, headers);
+  const bad = await callMe({ to: "07700 900123" });
   check("call-me rejects a non-international number", bad.status === 400);
-  const premium = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+8821234567" }) });
+  const premium = await callMe({ to: "+8821234567" });
   check("call-me rejects countries not on the allow list", premium.status === 400);
-  const ok = await fetch(`${BASE}/call`, {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: "https://example.test" },
-    body: JSON.stringify({ to: "+1 (555) 010-0199" }),
-  });
+  const ok = await callMe({ to: "+1 (555) 010-0199" }, { origin: "https://example.test" });
+  const okBody = await ok.json();
   const callReq = twilioRequests.find((r) => r.path.endsWith("/Calls.json"));
   check("call-me places an outbound call", ok.status === 200 && callReq?.form.To === "+15550100199" && callReq?.form.Url === `${BASE}/twiml`);
   check("call-me sends CORS headers for the web page", ok.headers.get("access-control-allow-origin") === "https://example.test");
-  const parcel = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100188", scam: "parcel" }) });
+  check("call-me asks Twilio for status callbacks", callReq?.form.StatusCallback === `${BASE}/call-events`);
+  const callBody = twilioRequests.find((r) => r.path.endsWith("/Calls.json"))?.raw ?? "";
+  check("status callbacks cover ringing, answered and completed", ["ringing", "answered", "completed"].every((e) => callBody.includes(`StatusCallbackEvent=${e}`)), callBody);
+
+  // 6. The page watches the call.
+  const watchUrl = `${BASE}/watch?w=${encodeURIComponent(okBody.watch ?? "")}`;
+  const watch1 = await (await fetch(watchUrl)).json();
+  check("call-me returns a watch token", typeof okBody.watch === "string" && watch1.status?.stage === "calling", JSON.stringify(watch1));
+  const forgedWatch = await fetch(`${BASE}/watch?w=${"CA" + "9".repeat(32)}.forged`);
+  check("watch refuses a forged token", forgedWatch.status === 404);
+  const MOCK_CALL_SID = "CA" + "9".repeat(32);
+  const statusUrl = `${BASE}/call-events`;
+  const ringing = { CallSid: MOCK_CALL_SID, CallStatus: "ringing", AccountSid: vars.TWILIO_ACCOUNT_SID };
+  const unsignedEvent = await fetch(statusUrl, { method: "POST", body: new URLSearchParams(ringing) });
+  check("call-events rejects an unsigned callback", unsignedEvent.status === 403);
+  const signedEvent = await fetch(statusUrl, {
+    method: "POST",
+    headers: { "x-twilio-signature": twilio.getExpectedTwilioSignature(AUTH_TOKEN, statusUrl, ringing) },
+    body: new URLSearchParams(ringing),
+  });
+  const watch2 = await (await fetch(watchUrl)).json();
+  check("a signed status callback moves the watch on", signedEvent.status === 204 && watch2.status?.stage === "ringing", JSON.stringify(watch2));
+
+  const parcel = await callMe({ to: "+15550100188", scam: "parcel" });
   const parcelReq = twilioRequests.filter((r) => r.path.endsWith("/Calls.json")).at(-1);
   check("call-me passes a chosen drill to the TwiML", parcel.status === 200 && parcelReq?.form.Url === `${BASE}/twiml?scam=parcel`);
-  const again = await fetch(`${BASE}/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+15550100199" }) });
+  const again = await callMe({ to: "+15550100199" });
   check("call-me rate-limits a number", again.status === 429, `status ${again.status}`);
 
-  const smsPost = () =>
-    fetch(`${BASE}/test-sms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "+447700900555" }) });
+  // 7. Inbound calls share the limits: the caller from step 1 has had today's drill.
+  const inboundAgain = { ...params, CallSid: "CA" + randomBytes(16).toString("hex") };
+  const inboundRes = await fetch(`${BASE}/twiml`, {
+    method: "POST",
+    headers: { "x-twilio-signature": twilio.getExpectedTwilioSignature(AUTH_TOKEN, `${BASE}/twiml`, inboundAgain) },
+    body: new URLSearchParams(inboundAgain),
+  });
+  const inboundTwiml = await inboundRes.text();
+  check("inbound calls over the limit hear a polite goodbye", inboundTwiml.includes("<Say") && inboundTwiml.includes("<Hangup/>") && !inboundTwiml.includes("ConversationRelay"), inboundTwiml);
+
+  const smsPost = () => post("/test-sms", { to: "+447700900555", code: "SECOND-CODE-99" });
   const testSms = await smsPost();
   const testSmsReq = twilioRequests.filter((r) => r.path.endsWith("/Messages.json")).at(-1);
   check(
@@ -282,6 +333,11 @@ try {
   await smsPost();
   const thirdSms = await smsPost();
   check("test-sms allows two a number a day", thirdSms.status === 429, `status ${thirdSms.status}`);
+
+  // 8. Guessing: after WRONG_CODES_PER_DAY wrong codes (one was in step 4), even the right one is refused today.
+  for (let i = 0; i < 3; i++) await post("/unlock", { code: `guess-${i}-xxxx` });
+  const lockedOut = await post("/unlock", { code: CODE });
+  check("too many wrong codes lock the visitor out for the day", lockedOut.status === 429, `status ${lockedOut.status}`);
 
   console.log(failures ? `\n${failures} check(s) failed` : "\nAll end-to-end checks passed");
   if (failures) console.log("\nWorker logs:\n" + workerLogs.join(""));

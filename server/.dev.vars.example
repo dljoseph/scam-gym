@@ -2,3 +2,5 @@
 ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxx
 TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
+# Access codes for the try-it page, comma-separated (8+ letters or digits each).
+ACCESS_CODES=LOCAL-TEST-CODE

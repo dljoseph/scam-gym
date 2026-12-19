@@ -7,11 +7,14 @@ export interface Env {
   CALL_SESSION: DurableObjectNamespace;
   CALL_LIMITER: DurableObjectNamespace;
   SCORECARDS: DurableObjectNamespace;
+  CALL_WATCH: DurableObjectNamespace;
 
   // Secrets
   ANTHROPIC_API_KEY: string;
   TWILIO_ACCOUNT_SID: string;
   TWILIO_AUTH_TOKEN: string;
+  /** Judges' access codes for "Call me", comma-separated. Unset = the gate is shut. */
+  ACCESS_CODES?: string;
 
   // Settings (wrangler.jsonc "vars")
   TWILIO_PHONE_NUMBER: string;
@@ -39,6 +42,8 @@ export interface Env {
   ALLOWED_DIAL_PREFIXES?: string;
   CALLS_PER_NUMBER_PER_DAY?: string;
   CALLS_PER_DAY?: string;
+  /** Wrong access codes allowed from one visitor a day. */
+  WRONG_CODES_PER_DAY?: string;
   ALLOWED_ORIGINS?: string;
   VALIDATE_TWILIO_SIGNATURES?: string;
 
