@@ -91,6 +91,25 @@ describe("TwiML", () => {
     expect(xml).toContain('welcomeGreetingInterruptible="none"');
     expect(xml).toContain('ignoreBackchannel="true"');
     expect(xml).toContain('turnDetection="true"');
+    expect(xml).not.toContain("eotThreshold");
+  });
+
+  it("adds turn detection tuning when set", () => {
+    const xml = conversationRelayTwiml({
+      relayUrl: "wss://x/relay",
+      welcomeGreeting: "Hi",
+      language: "en-GB",
+      voice: "v",
+      ttsProvider: "ElevenLabs",
+      transcriptionProvider: "Deepgram",
+      speechModel: "nova-3-general",
+      turnDetection: true,
+      eotThreshold: 0.7,
+      speechTimeoutMs: 1200,
+      hints: "",
+    });
+    expect(xml).toContain('eotThreshold="0.7"');
+    expect(xml).toContain('speechTimeout="1200"');
   });
 });
 

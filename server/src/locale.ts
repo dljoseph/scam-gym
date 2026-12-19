@@ -9,6 +9,8 @@
 // do ("a payment at Amazon"). The scammer only ever names them as the place a
 // payment was made, and never claims to be from or speak for any shop.
 
+import type { TimeOfYear } from "./season";
+
 export type Region = "GB" | "US";
 
 /** A suspicious payment the scammer says is on hold. */
@@ -101,6 +103,8 @@ export function localeFor(phoneNumber: string): Locale {
 export interface Scenario {
   testMerchant: string;
   charge: Charge;
+  /** Today's date and season, set when the call starts. */
+  when?: TimeOfYear;
 }
 
 /**

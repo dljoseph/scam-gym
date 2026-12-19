@@ -28,6 +28,8 @@ export interface Env {
   TRANSCRIPTION_PROVIDER?: string;
   SPEECH_MODEL?: string;
   TURN_DETECTION?: string;
+  TURN_EOT_THRESHOLD?: string;
+  SPEECH_TIMEOUT_MS?: string;
   MAX_CALL_SECONDS?: string;
   MAX_SCAM_TURNS?: string;
   ALLOWED_DIAL_PREFIXES?: string;
@@ -59,6 +61,9 @@ export interface Settings {
   transcriptionProvider: string;
   speechModel: string;
   turnDetection: boolean;
+  /** Turn detection tuning; undefined keeps Twilio's defaults. */
+  eotThreshold?: number;
+  speechTimeoutMs?: number;
   maxCallSeconds: number;
   maxScamTurns: number;
 }
@@ -66,6 +71,11 @@ export interface Settings {
 function int(value: string | undefined, fallback: number): number {
   const n = Number.parseInt(value ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function inRange(value: string | undefined, min: number, max: number): number | undefined {
+  const n = Number(value);
+  return value && Number.isFinite(n) && n >= min && n <= max ? n : undefined;
 }
 
 function nonNegativeInt(value: string | undefined, fallback: number): number {
@@ -92,6 +102,9 @@ export function settings(env: Env): Settings {
     transcriptionProvider: env.TRANSCRIPTION_PROVIDER || "Deepgram",
     speechModel: env.SPEECH_MODEL || "nova-3-general",
     turnDetection: (env.TURN_DETECTION ?? "true") !== "false",
+    eotThreshold: inRange(env.TURN_EOT_THRESHOLD, 0.5, 0.9),
+    // Must stay at least 300 ms above Twilio's turnMinSilence (300 ms by default).
+    speechTimeoutMs: inRange(env.SPEECH_TIMEOUT_MS, 600, 5000),
     maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
     maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
   };
