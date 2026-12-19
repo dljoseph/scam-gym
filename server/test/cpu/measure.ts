@@ -93,6 +93,7 @@ async function main() {
     turnDetection: true,
     maxCallSeconds: 600,
     maxScamTurns: 1000,
+    refusalTurns: 1,
   };
 
   const results: Record<string, number[]> = { setup: [], prompt_text: [], prompt_with_tool: [], coach_handover: [], interrupt: [], hangup: [] };

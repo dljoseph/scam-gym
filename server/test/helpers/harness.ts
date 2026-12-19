@@ -23,6 +23,8 @@ export const TEST_SETTINGS: Settings = {
   turnDetection: true,
   maxCallSeconds: 600,
   maxScamTurns: 14,
+  // One turn keeps most tests short; the push-back tests set 3, as live.
+  refusalTurns: 1,
   memoryDays: 90,
 };
 

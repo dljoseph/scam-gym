@@ -28,7 +28,7 @@ What Julie and Sam say, the drills and the tools aren't in this folder: they are
 1. **Setup.** The Durable Object (named by `CallSid`) accepts the socket with the Hibernation API. On Conversation Relay's `setup` message it switches the voice to the scammer (Dynamic Configuration `config` message) and speaks a scripted opening line straight away, so there's no model round trip before the first words.
 2. **Scam phase.** Each caller turn goes to Claude with streaming on; text deltas go to Twilio as `{"type":"text","token":…,"last":false}` the moment they arrive. Claude has two tools:
    - `send_security_code` texts the caller a six-digit code. **Claude never sees the code.**
-   - `end_drill(outcome)` ends the drill when the caller refuses (a win) or asks to stop. One tool call per reply, and a refusal isn't accepted in the same breath as sending the code: the caller has to say something first, so Julie keeps pressing for the code.
+   - `end_drill(outcome)` ends the drill when the caller refuses (a win) or asks to stop. One tool call per reply, and a refusal isn't accepted straight away: Julie has to keep pushing for `REFUSAL_TURNS` caller turns after the code text (three by default), so the caller gets to practise holding firm. "Stop" and distress still end the drill at once.
 3. **Code check.** The server, not Claude, decides whether the caller read the code out: it turns their words into digits ("four eight double two…") and looks for four or more digits of the code in order. That's deterministic and can't be talked around.
 4. **Coach phase.** On any ending, the server switches voice to the coach, plays a scripted handover line while Claude starts the debrief, and gives the coach the timestamped transcript (digits redacted). The coach can `send_scorecard` (it saves the coach's headline and tip for the scorecard) and `end_call`.
 5. **Hang-up.** If the caller hangs up mid-drill they win. The server then asks the scammer's model (non-streaming, structured JSON) to mark the red flags and good moves against moments in the redacted transcript, stores a scorecard in its own `ScorecardStore` Durable Object, and texts the caller a link to it. If the analysis fails the page still works, without the marked moments; if storing fails, a plain-text scorecard is texted instead. Then the call's Durable Object deletes everything it stored about the call.
@@ -44,7 +44,7 @@ Limits: 14 caller turns in the scam phase, 10 minutes per call (a Durable Object
 - Models: the scammer uses `SCAMMER_MODEL` (`claude-haiku-5-5` in `wrangler.jsonc`), because her replies must start fastest; the coach uses `CLAUDE_MODEL` (`claude-sonnet-5-5`). For Sonnet 5.5 the server sends `thinking: {type: "between_tools"}` (thinking off) and `effort: "low"` for speed, with server-side fallback (`fallbacks: "default"`); for Haiku 5.5, thinking off. Opus 5.5 is handled too.
 - If the scammer's reply hasn't started after `FILLER_AFTER_MS` (1,000 ms), she says a short "Okay." or "Right." first, as a call-centre agent would, and a matching "Okay," at the start of the reply is dropped. `turn.done` logs `firstTokenMs`, the model, any filler, and cache read and write tokens for each turn.
 - Prompt caching on the system prompt and the growing conversation.
-- A refusal in the scam phase ends the drill gracefully and hands over to the coach.
+- A refusal in the scam phase ends the drill gracefully and hands over to the coach, after Julie has pushed back a couple of times.
 
 ## Cloudflare free plan
 
@@ -101,12 +101,13 @@ npm run typecheck
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-sonnet-5-5` / `low` | The coach's model, and the default for the scammer. |
 | `SCAMMER_MODEL` | `claude-haiku-5-5` | The scammer's model. |
 | `FILLER_AFTER_MS` | `1000` | `0` turns the filler off. |
-| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) / Twilio's default en-GB voice, both on the low-latency `flash_v2_5` model | ElevenLabs voice in Twilio's `ID-model-speed_stability_similarity` form (`v4` voices take `ID-v4-stability_similarity`: more expressive, but slower to start speaking). Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
+| `SCAMMER_VOICE` / `COACH_VOICE` | ElevenLabs "Amelia" (young British woman) at speed 0.9 / Twilio's default en-GB voice, both on the low-latency `flash_v2_5` model | ElevenLabs voice in Twilio's `ID-model-speed_stability_similarity` form (speed 0.7 to 1.2) (`v4` voices take `ID-v4-stability_similarity`: more expressive, but slower to start speaking). Lower stability sounds more natural. If Twilio rejects the scammer's voice, the call keeps the coach's. |
 | `SCAMMER_VOICE_US` / `COACH_VOICE_US` | ElevenLabs "Rachel" / Twilio's default en-US voice, both on `flash_v2_5` | Voices for +1 numbers. |
 | `TTS_PROVIDER`, `TRANSCRIPTION_PROVIDER`, `SPEECH_MODEL` | `ElevenLabs`, `Deepgram`, `nova-3-general` | The language (en-GB or en-US) follows the drilled number: +1 is US, anything else UK. |
 | `TURN_DETECTION` | `true` | Conversation Relay's turn detection. |
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
+| `REFUSAL_TURNS` | `3` | Caller turns after the code text (or from the start, before it) before Julie may end the drill on a refusal. |
 | `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `25`, scamgym.app | Guard rails for `POST /call`, inbound calls and browser drills, which share the counts (UTC days; a browser counts like a number). At about $0.60 a drill, 25 a day caps the worst case near $15 a day. |
 | `WRONG_CODES_PER_DAY` | `10` | Wrong access codes one visitor (by IP) may try a day; 200 in total shuts the gate for the day. |
 | `PUBLIC_BASE_URL`, `SCORECARD_DAYS` | `https://scamgym.app`, `30` | Scorecard links are `PUBLIC_BASE_URL/s/<id>`; unset means no page, just a texted summary. Records delete themselves after `SCORECARD_DAYS`. |
