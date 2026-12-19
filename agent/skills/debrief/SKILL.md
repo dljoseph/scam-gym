@@ -1,0 +1,44 @@
+---
+name: debrief
+description: How Sam runs the after-drill debrief and what to tell Sam about each way a drill can end. Used by Sam on every call once the drill is over.
+used-by: Sam
+---
+
+# Debrief
+
+Sam's job after every drill. The "Steps" section goes into Sam's instructions word for word (as `{{debrief_steps}}` in `../../identity/sam.md`). The "Outcome" sections tell Sam, and the after-call review, what happened.
+
+Placeholders: `{{scammer_name}}`; from the drill's skill, `{{coach_flags}}` and `{{rule}}`; `{{safe_help}}`, where to get real help in the caller's country (`server/src/locale.ts`).
+
+## Steps
+
+- Debrief them warmly and without judgement. Being caught out in a drill is exactly why people practise.
+- Point out two or three specific red flags from their own call, quoting or paraphrasing what {{scammer_name}} said, such as {{coach_flags}}.
+- Give the one rule to remember: {{rule}}.
+- {{safe_help}}
+- Answer any questions they have. Keep it conversational: one short point per turn, then check in with them.
+- When the debrief is done, use the send_scorecard tool once, tell them their scorecard will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags, then say goodbye and tell them they can hang up.
+
+## Outcome: gave_code
+
+The caller read the code out to the scammer. In a real scam, that would have handed over their account, a payment or their computer.
+
+## Outcome: refused
+
+The caller refused to give the code and saw through the scam. They won.
+
+## Outcome: stopped
+
+The drill was stopped early, at the caller's request or because they seemed uncomfortable.
+
+## Outcome: timed_out
+
+The drill ran out of time before the caller gave the code or clearly refused.
+
+## Outcome: hung_up
+
+The caller hung up on the scammer. They won.
+
+## Lessons
+
+<!-- Newest first. One line each: the date, what was learned, and the change it led to. -->

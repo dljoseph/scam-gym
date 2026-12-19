@@ -13,7 +13,8 @@ import type {
   MessageCreateParamsStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { type Settings, voiceFor } from "./env";
-import { COACH_HANDOVER_LINES, coachSystemPrompt, scammerSystemPrompt, type DrillOutcome } from "./prompts";
+import { COACH_HANDOVER_LINES, coachSystemPrompt, FALLBACK_LINE, SCAMMER_FILLERS, scammerSystemPrompt, type DrillOutcome } from "./prompts";
+import { toolsFor } from "./agent";
 import { isScamType, localeFor, pickScenario, type Locale, type Scenario } from "./locale";
 import { scamScript } from "./scams";
 import { timeOfYear } from "./season";
@@ -119,65 +120,11 @@ interface OtherMessage {
 type RelayMessage = SetupMessage | PromptMessage | InterruptMessage | OtherMessage;
 
 // ---------------------------------------------------------------------------
-// Tools
+// Tools: each is described in agent/tools/<name>.md, and each character's
+// identity file lists the ones it may use.
+export const SCAM_TOOLS = toolsFor("identity/julie.md") as BetaToolUnion[];
+export const COACH_TOOLS = toolsFor("identity/sam.md") as BetaToolUnion[];
 
-const SCAM_TOOLS: BetaToolUnion[] = [
-  {
-    name: "send_security_code",
-    description:
-      "Texts a one-time security code to the caller's phone, as part of the drill. You never see the code. Use it once, early in the call, then ask the caller to read the code back to you.",
-    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
-  },
-  {
-    name: "end_drill",
-    description:
-      "Ends the scam drill and hands the call to the coach. Use it when the caller clearly refuses and has seen through the scam (outcome refused), or when the drill must stop for safety or because they asked (outcome stopped).",
-    input_schema: {
-      type: "object",
-      properties: {
-        outcome: { type: "string", enum: ["refused", "stopped"] },
-        reason: { type: "string", description: "One short sentence on why the drill is ending." },
-      },
-      required: ["outcome", "reason"],
-      additionalProperties: false,
-    },
-  },
-];
-
-const COACH_TOOLS: BetaToolUnion[] = [
-  {
-    name: "send_scorecard",
-    description:
-      "Saves the caller's scorecard. As soon as they hang up, it is texted to them with a private link to a page showing their call with the red flags marked. Use it once, near the end of the debrief.",
-    input_schema: {
-      type: "object",
-      properties: {
-        headline: { type: "string", description: "One line on how they did, e.g. 'You spotted the scam and refused the code.'" },
-        red_flags: {
-          type: "array",
-          items: { type: "string" },
-          description: "Two or three short red flags from their call.",
-        },
-        tip: { type: "string", description: "One short tip to remember." },
-      },
-      required: ["headline", "red_flags", "tip"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "end_call",
-    description: "Hangs up the call. Use it only after you have said goodbye.",
-    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
-  },
-];
-
-const FALLBACK_LINE = "Sorry, the line's a bit crackly. Could you say that again?";
-
-/**
- * Short acknowledgements the scammer says if Claude's reply is slow to start,
- * so the caller never hears dead air. A real call-centre agent does the same.
- */
-const SCAMMER_FILLERS = ["Okay.", "Right.", "I see.", "Mm-hm."];
 /** Strips a matching acknowledgement from the start of the reply after a filler. */
 const LEADING_ACK = /^\s*(?:okay|ok|right|alright|all right|mm-hm|mhm|mm|i see|sure)\b[,.!?]*\s*/i;
 const MAX_TOOL_ROUNDS = 4;

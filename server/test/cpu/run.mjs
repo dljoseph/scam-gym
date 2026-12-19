@@ -17,6 +17,8 @@ await build({
   format: "esm",
   minify: true,
   outfile,
+  // The agent's Markdown files, as text (as Wrangler's "rules" do).
+  loader: { ".md": "text" },
   logLevel: "warning",
 });
 

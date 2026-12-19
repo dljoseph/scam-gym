@@ -4,6 +4,8 @@ The real-time part of Scam Gym: a [Cloudflare Worker](https://developers.cloudfl
 
 It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/cr-anthropic-demo](https://github.com/pkamp3/cr-anthropic-demo), MIT, branch `step4-tool-calling`) from Fastify to Workers, and has since grown the drill logic.
 
+What Julie and Sam say, the drills and the tools aren't in this folder: they are Markdown files in [`../agent/`](../agent/README.md), bundled at build time (the `rules` entry in `wrangler.jsonc`) and read by `src/agent.ts`. `src/prompts.ts` and `src/scams.ts` only fill in each call's details. To change the characters, edit those files and run `npm test`.
+
 ## Routes
 
 | Route | Who calls it | What it does |

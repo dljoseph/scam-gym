@@ -37,6 +37,10 @@ Older people and the families who worry about them, bank customer-education team
 
 The LLM is [Claude](https://www.anthropic.com/claude) via the Anthropic API: a fast model plays Julie, so she answers quickly, and a stronger one runs the coach's debrief and marks up the scorecard. How the pieces fit, with a diagram, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Julie lives in plain files
+
+Julie, Sam and the drills aren't hard-coded. The [`agent/`](agent/README.md) folder holds them as Markdown that anyone, or any AI model, can read and change: who [Julie](agent/identity/julie.md) and [Sam](agent/identity/sam.md) are, Scam Gym's [rules](agent/identity/scam-gym.md), one skill per drill (for example the [bank fraud call](agent/skills/bank-fraud-call/SKILL.md)), the [tools](agent/tools/README.md) they can call and [what is remembered](agent/memory/README.md). The call server bundles the folder when it is deployed and builds every prompt from it, and tests check that nothing is missing and no real brand slips in. [`AGENTS.md`](AGENTS.md) tells any coding assistant how to work on the project.
+
 ## Safety guardrails
 
 - No real bank, courier, internet provider or tech company is ever named or imitated. Well-known shops appear only as the place a payment was made or a parcel was ordered from.

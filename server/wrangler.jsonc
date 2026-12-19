@@ -10,6 +10,9 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "minify": true,
+  // The agent's Markdown files (../agent) are bundled as text, so the server
+  // reads Julie, Sam, the drills and the tools from the files themselves.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
   "durable_objects": {
     "bindings": [
       { "name": "CALL_SESSION", "class_name": "CallSession" },
