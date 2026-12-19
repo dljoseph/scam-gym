@@ -25,7 +25,7 @@ There are three drills: the bank fraud team, a parcel delivery fee and fake tech
 
 | Component | Where it runs | Notes |
 | --- | --- | --- |
-| "Call me" page | Static site on Hostinger | Plain HTML, posts the caller's number to `POST /call`. |
+| Try-it page | Static site on Hostinger (`web/index.html`) | Plain HTML and JavaScript. Judges unlock it with an access code (`POST /unlock`), then `POST /call` rings them and the page polls `GET /watch` to follow the call live: ringing, Sophie on the line, the practice code text, the coach, and the scorecard link. Showing the code text on the page means a drill works even where texts can't be delivered (US texts need carrier registration). |
 | Scam Gym server | Cloudflare Workers + Durable Objects (free plan) | Twilio needs a public `wss://` endpoint, which Hostinger shared hosting can't offer. One Durable Object per call holds the WebSocket (Hibernation API) and the drill state. See [server/README.md](../server/README.md). |
 | Twilio | Twilio cloud | Programmable Voice, Conversation Relay, Programmable Messaging. |
 | Claude | Anthropic API | Streaming responses with tool use. Haiku 5.5 plays the scammer (`SCAMMER_MODEL`) and Sonnet 5.5 the coach (`CLAUDE_MODEL`). |
@@ -34,5 +34,5 @@ There are three drills: the bank fraud team, a parcel delivery fee and fake tech
 
 - Fictional brands only. Scam scripts follow patterns already published in public fraud-awareness guidance.
 - The server never asks for real card numbers, PINs or passwords. Digit runs are redacted from logs and transcripts.
-- Outbound drill calls only go to a number that the person entered themselves.
+- Outbound drill calls only go to a number that the person entered themselves, after an access code and a consent tick. Each number gets 3 drills a day and the whole service 25, counting inbound calls too.
 - Secrets live in environment variables (see `.env.example`), never in the repo.

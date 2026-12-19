@@ -38,6 +38,11 @@ export interface HarnessOptions {
   scorecards?: boolean;
 }
 
+export interface Report {
+  callSid: string;
+  update: Record<string, unknown>;
+}
+
 export function createHarness(script: Reply[], overrides: Partial<Settings> = {}, options: HarnessOptions = {}) {
   const claude = mockClaudeFetch(script);
   const sent: Record<string, any>[] = [];
@@ -45,6 +50,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
   const hangups: number[] = [];
   const logs: { event: string; data?: Record<string, unknown> }[] = [];
   const scorecards: ScorecardRecord[] = [];
+  const reports: Report[] = [];
   let stored: DrillState | undefined;
   let cleared = false;
 
@@ -78,6 +84,9 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
           }
         : undefined,
       log: (event, data) => logs.push({ event, data }),
+      report: async (callSid, update) => {
+        reports.push({ callSid, update: { ...update } });
+      },
     },
     { send: (data: string) => sent.push(JSON.parse(data)) },
   );
@@ -113,6 +122,7 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
     hangups,
     logs,
     scorecards,
+    reports,
     setup,
     say,
     spokenSince,

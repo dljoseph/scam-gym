@@ -10,6 +10,7 @@ import { settings, type Env } from "./env";
 import { newScorecardId } from "./scorecard";
 import type { ScorecardStore } from "./scorecard-store";
 import { sendSms } from "./twilio";
+import type { CallWatch } from "./call-watch";
 import { warmUpClaudeStreaming } from "./warmup";
 
 const STATE_KEY = "drill";
@@ -104,6 +105,9 @@ export class CallSession extends DurableObject<Env> {
           now: () => Date.now(),
           log,
           warmUp: warmUpClaudeStreaming,
+          report: async (callSid, update) => {
+            await (env.CALL_WATCH.get(env.CALL_WATCH.idFromName(callSid)) as DurableObjectStub<CallWatch>).update(update);
+          },
         },
         ws,
       );

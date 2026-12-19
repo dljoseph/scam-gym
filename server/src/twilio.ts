@@ -68,6 +68,20 @@ export async function relayToken(secret: string, callSid: string, issuedAt: numb
   return toBase64Url(await hmac("SHA-256", secret, `relay:${callSid}:${issuedAt}`));
 }
 
+// Watch tokens: the web page that placed a call polls /watch?w=<CallSid>.<token>
+// for the drill's progress. Only the page that placed the call has one.
+
+export async function watchToken(secret: string, callSid: string): Promise<string> {
+  return `${callSid}.${toBase64Url(await hmac("SHA-256", secret, `watch:${callSid}`))}`;
+}
+
+/** Returns the CallSid a watch token is for, or undefined if it isn't genuine. */
+export async function readWatchToken(secret: string, token: string): Promise<string | undefined> {
+  const [callSid, sig] = token.split(".");
+  if (!callSid || !sig || !/^CA[0-9a-f]{32}$/i.test(callSid)) return undefined;
+  return timingSafeEqual(await watchToken(secret, callSid), token) ? callSid : undefined;
+}
+
 export async function isValidRelayToken(
   secret: string,
   callSid: string,
@@ -154,15 +168,19 @@ function apiBase(env: Env): string {
   return (env.TWILIO_API_BASE || "https://api.twilio.com").replace(/\/$/, "");
 }
 
-async function twilioPost(env: Env, path: string, form: Record<string, string>): Promise<Response> {
+async function twilioPost(env: Env, path: string, form: Record<string, string | string[]>): Promise<Response> {
   const url = `${apiBase(env)}/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/${path}`;
+  const body = new URLSearchParams();
+  for (const [key, value] of Object.entries(form)) {
+    for (const v of Array.isArray(value) ? value : [value]) body.append(key, v);
+  }
   return fetch(url, {
     method: "POST",
     headers: {
       authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`),
       "content-type": "application/x-www-form-urlencoded",
     },
-    body: new URLSearchParams(form).toString(),
+    body: body.toString(),
   });
 }
 
@@ -207,14 +225,22 @@ export async function createOutboundCall(
   to: string,
   twimlUrl: string,
   timeLimitSeconds: number,
+  statusCallbackUrl?: string,
 ): Promise<{ ok: boolean; status: number; sid?: string }> {
-  const res = await twilioPost(env, "Calls.json", {
+  const form: Record<string, string | string[]> = {
     To: to,
     From: env.TWILIO_PHONE_NUMBER,
     Url: twimlUrl,
     Method: "POST",
     TimeLimit: String(timeLimitSeconds),
-  });
+  };
+  if (statusCallbackUrl) {
+    // Lets the web page show "ringing", "no answer" and so on.
+    form.StatusCallback = statusCallbackUrl;
+    form.StatusCallbackMethod = "POST";
+    form.StatusCallbackEvent = ["ringing", "answered", "completed"];
+  }
+  const res = await twilioPost(env, "Calls.json", form);
   const data = (await res.json().catch(() => ({}))) as { sid?: string };
   return { ok: res.ok, status: res.status, sid: data.sid };
 }
