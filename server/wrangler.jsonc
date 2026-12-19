@@ -1,6 +1,6 @@
 // Cloudflare Workers config for the Scam Gym call server (Workers Free plan).
 // Secrets are NOT set here: run `npx wrangler secret put ANTHROPIC_API_KEY`
-// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ACCESS_CODES), or add them in
+// (and TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, ACCESS_CODES, CALLER_MEMORY_KEY), or add them in
 // the dashboard. ACCESS_CODES holds the judges' access codes for "Call me";
 // while it's unset, "Call me" and the test text are switched off.
 {
@@ -18,14 +18,16 @@
       { "name": "CALL_SESSION", "class_name": "CallSession" },
       { "name": "CALL_LIMITER", "class_name": "CallLimiter" },
       { "name": "SCORECARDS", "class_name": "ScorecardStore" },
-      { "name": "CALL_WATCH", "class_name": "CallWatch" }
+      { "name": "CALL_WATCH", "class_name": "CallWatch" },
+      { "name": "CALLER_MEMORY", "class_name": "CallerMemoryStore" }
     ]
   },
   // The Free plan only offers SQLite-backed Durable Objects.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["CallSession", "CallLimiter"] },
     { "tag": "v2", "new_sqlite_classes": ["ScorecardStore"] },
-    { "tag": "v3", "new_sqlite_classes": ["CallWatch"] }
+    { "tag": "v3", "new_sqlite_classes": ["CallWatch"] },
+    { "tag": "v4", "new_sqlite_classes": ["CallerMemoryStore"] }
   ],
   "vars": {
     // E.164 Twilio number that callers ring and that sends the drill texts.
@@ -66,6 +68,12 @@
     "CALLS_PER_DAY": "25",
     "WRONG_CODES_PER_DAY": "10",
     "ALLOWED_ORIGINS": "https://renowned-antiquewhite-penguin-76.hostingersite.com",
-    "VALIDATE_TWILIO_SIGNATURES": "true"
+    "VALIDATE_TWILIO_SIGNATURES": "true",
+    // Returning callers: what Scam Gym remembers (agent/memory/README.md) is
+    // kept this many days after their latest drill. Memory is on only while the
+    // CALLER_MEMORY_KEY secret is set. Set TWILIO_MEMORY_STORE_ID (mem_store_...)
+    // to keep it in Twilio Conversation Memory as well as our own store.
+    "MEMORY_DAYS": "90",
+    "TWILIO_MEMORY_STORE_ID": ""
   }
 }

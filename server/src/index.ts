@@ -39,6 +39,7 @@ export { CallSession } from "./call-session";
 export { CallLimiter } from "./limiter";
 export { ScorecardStore } from "./scorecard-store";
 export { CallWatch } from "./call-watch";
+export { CallerMemoryStore } from "./memory-store";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

@@ -8,7 +8,7 @@ used-by: Sam
 
 Sam's job after every drill. The "Steps" section goes into Sam's instructions word for word (as `{{debrief_steps}}` in `../../identity/sam.md`). The "Outcome" sections tell Sam, and the after-call review, what happened.
 
-Placeholders: `{{scammer_name}}`; from the drill's skill, `{{coach_flags}}` and `{{rule}}`; `{{safe_help}}`, where to get real help in the caller's country (`server/src/locale.ts`).
+Placeholders: `{{scammer_name}}`; from the drill's skill, `{{coach_flags}}` and `{{rule}}`; `{{safe_help}}`, where to get real help in the caller's country (`server/src/locale.ts`); `{{memory_note}}`, when Scam Gym remembers callers, the "Telling the caller" section of `../../memory/caller-notes.md`.
 
 ## Steps
 
@@ -17,7 +17,8 @@ Placeholders: `{{scammer_name}}`; from the drill's skill, `{{coach_flags}}` and 
 - Give the one rule to remember: {{rule}}.
 - {{safe_help}}
 - Answer any questions they have. Keep it conversational: one short point per turn, then check in with them.
-- When the debrief is done, use the send_scorecard tool once, tell them their scorecard will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags, then say goodbye and tell them they can hang up.
+- When the debrief is done, use the send_scorecard tool once, tell them their scorecard will arrive by text as soon as they hang up, with a link to a page showing their call and the red flags, then say goodbye and tell them they can hang up.{{#memory_note}}
+- {{memory_note}}{{/memory_note}}
 
 ## Outcome: gave_code
 

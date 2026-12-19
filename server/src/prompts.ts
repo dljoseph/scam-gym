@@ -34,13 +34,18 @@ function timeOfYearLine(sc: Scenario, script: ScamScript): string {
   );
 }
 
-export function scammerSystemPrompt(l: Locale, sc: Scenario): string {
+/** Wraps an optional note so it sits as its own paragraph before the speech rules. */
+const paragraph = (note?: string) => (note ? `${note}\n\n` : "");
+
+/** Julie's instructions. `returningCaller` is the note on a caller Scam Gym remembers (memory.ts). */
+export function scammerSystemPrompt(l: Locale, sc: Scenario, returningCaller?: string): string {
   const script = scamScript(l, sc);
   return fill("identity/julie.md", "System prompt", {
     scammer_name: SCAMMER_NAME,
     story: script.story,
     time_of_year: timeOfYearLine(sc, script),
     safe_action: script.safeAction,
+    returning_caller: paragraph(returningCaller),
     speech_rules: speechRules(l),
   });
 }
@@ -58,13 +63,21 @@ export function outcomeSummary(outcome: DrillOutcome): string {
   return fill("skills/debrief/SKILL.md", `Outcome: ${outcome}`);
 }
 
-export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome, transcript: string): string {
+export interface CoachMemory {
+  /** The note on a caller Scam Gym remembers, if they have practised before. */
+  returningCaller?: string;
+  /** Set when Scam Gym remembers callers: how many days, for Sam to tell them. */
+  memoryDays?: number;
+}
+
+export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome, transcript: string, memory: CoachMemory = {}): string {
   const script = scamScript(l, sc);
   const debriefSteps = fill("skills/debrief/SKILL.md", "Steps", {
     scammer_name: SCAMMER_NAME,
     coach_flags: script.coachFlags,
     rule: script.rule,
     safe_help: l.safeHelp,
+    memory_note: memory.memoryDays ? fill("memory/caller-notes.md", "Telling the caller", { days: memory.memoryDays }) : "",
   });
   return fill("identity/sam.md", "System prompt", {
     coach_name: COACH_NAME,
@@ -72,6 +85,7 @@ export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome
     season: sc.when?.season,
     outcome_summary: outcomeSummary(outcome),
     debrief_steps: debriefSteps,
+    returning_caller: paragraph(memory.returningCaller),
     speech_rules: speechRules(l),
     transcript,
   });
@@ -85,9 +99,16 @@ export function reviewSystemPrompt(reviewContext: string, english: string): stri
 /** The bank drill's opening line (each drill's own is in its skill file). */
 export const SCAMMER_OPENING_LINE = fill("skills/bank-fraud-call/SKILL.md", "Opening line", { scammer_name: SCAMMER_NAME });
 
-/** Sam's first words for each way a drill ends; none after a hang-up, as the caller has gone. */
+/** Sam's first words when a drill ends; none after a hang-up, as the caller has gone. */
+export function handoverLine(outcome: DrillOutcome, returning = false): string {
+  if (!has("identity/sam.md", `Handover: ${outcome}`)) return "";
+  const greeting = fill("identity/sam.md", returning ? "Greeting for a returning caller" : "Greeting", { coach_name: COACH_NAME });
+  return fill("identity/sam.md", `Handover: ${outcome}`, { greeting });
+}
+
+/** Sam's handover lines for a first-time caller. */
 export const COACH_HANDOVER_LINES: Record<DrillOutcome, string> = Object.fromEntries(
-  DRILL_OUTCOMES.map((o) => [o, has("identity/sam.md", `Handover: ${o}`) ? fill("identity/sam.md", `Handover: ${o}`, { coach_name: COACH_NAME }) : ""]),
+  DRILL_OUTCOMES.map((o) => [o, handoverLine(o)]),
 ) as Record<DrillOutcome, string>;
 
 export const WELCOME_GREETING = fill("identity/scam-gym.md", "Welcome greeting");

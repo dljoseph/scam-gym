@@ -116,7 +116,7 @@ describe("the agent folder", () => {
 
   it("loads the tools each character may use, in order, with their schemas", () => {
     expect(toolsFor("identity/julie.md").map((t) => t.name)).toEqual(["send_security_code", "end_drill"]);
-    expect(toolsFor("identity/sam.md").map((t) => t.name)).toEqual(["send_scorecard", "end_call"]);
+    expect(toolsFor("identity/sam.md").map((t) => t.name)).toEqual(["send_scorecard", "end_call", "forget_me"]);
     const endDrill = toolsFor("identity/julie.md")[1];
     expect(endDrill.input_schema).toMatchObject({ required: ["outcome", "reason"], properties: { outcome: { enum: ["refused", "stopped"] } } });
   });

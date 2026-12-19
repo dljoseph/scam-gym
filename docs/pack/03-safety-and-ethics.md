@@ -52,7 +52,7 @@ The only thing Julie ever asks for is the drill's own harmless code. Never card 
 
 ### 4. Keep almost nothing
 
-No accounts, no phone numbers on scorecards, numbers hidden in transcripts, and everything deleted on a timer.
+No accounts, no phone numbers on scorecards, numbers hidden in transcripts, a few words about how your drills went (forgotten on request), and everything deleted on a timer.
 
 </div>
 <div class="card red">
@@ -99,11 +99,14 @@ Losing a drill is the point of practice. The coach is warm, explains why the tri
 | --- | --- | --- |
 | The live conversation | The call's own private "room" on Cloudflare | **Deleted when the call ends** |
 | The scorecard | A separate private store on Cloudflare, behind a long random link | **Deletes itself after 30 days** |
-| Your phone number | Not on the scorecard. The call limiter keeps only a one-way scrambled (hashed) version, to count calls | Reset every day |
+| How your drills went | Which drill, how it ended, and a few words on what you did well or missed, with digits removed. No recording, no transcript. Kept in Twilio Conversation Memory (found by your number) and in our own store on Cloudflare (named by a keyed, scrambled version of your number) | **90 days after your latest drill**, or straight away if you say "forget me" to the coach |
+| Your phone number | Not on the scorecard. The call limiter keeps only a one-way scrambled (hashed) version, to count calls. Twilio holds it with your drill memory, as it does for every call it connects | Reset every day; memory as above |
 | Numbers you say | Blanked out of the transcript, logs and scorecard, whether spoken ("four eight two two") or written | **Never stored** |
 | Logs | Cloudflare's logs, with digits blanked | Cloudflare's standard log retention |
 
 The scorecard link contains 128 random bits, so it can't be guessed. The page needs no login, tells search engines not to index it, tells browsers not to cache it, and returns "not found" once it expires. It shows the date and the redacted conversation, nothing that identifies you.
+
+Scam Gym remembers how your drills went so the next one can be harder and different: Julie expects your old defence (without letting on), and the coach welcomes you back and compares with last time. The coach tells every caller this and how to make it forget them.
 
 There are no accounts, no tracking and no marketing. The transcript is sent to Claude to write replies and the scorecard, under Anthropic's commercial API terms.
 

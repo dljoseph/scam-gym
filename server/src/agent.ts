@@ -16,6 +16,8 @@ import sendCodeMd from "../../agent/tools/send_security_code.md";
 import endDrillMd from "../../agent/tools/end_drill.md";
 import sendScorecardMd from "../../agent/tools/send_scorecard.md";
 import endCallMd from "../../agent/tools/end_call.md";
+import forgetMeMd from "../../agent/tools/forget_me.md";
+import callerNotesMd from "../../agent/memory/caller-notes.md";
 
 import { type AgentDoc, jsonSection, listSection, parseDoc, render, section, type Vars } from "./agent-files";
 import type { ScamType } from "./locale";
@@ -36,6 +38,8 @@ export const AGENT_SOURCES: Record<string, string> = {
   "tools/end_drill.md": endDrillMd,
   "tools/send_scorecard.md": sendScorecardMd,
   "tools/end_call.md": endCallMd,
+  "tools/forget_me.md": forgetMeMd,
+  "memory/caller-notes.md": callerNotesMd,
 };
 
 const docs = new Map<string, AgentDoc>();

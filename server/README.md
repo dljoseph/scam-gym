@@ -82,7 +82,7 @@ npm run typecheck
 ## Deploy
 
 1. **Cloudflare (free).** Either connect the repo in the dashboard (**Workers & Pages > Create > Import a repository**, root directory `server`), or from a laptop: `npx wrangler login && npx wrangler deploy`. The Worker is called `scam-gym` and is served at `https://scam-gym.<your-subdomain>.workers.dev`.
-2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `ACCESS_CODES` (or **Settings > Variables and Secrets** in the dashboard). Never commit them. `ACCESS_CODES` is a comma-separated list of codes for the try-it page (at least 8 letters or digits each; case, spaces and dashes are ignored). While it's unset, "Call me" and the test text are switched off, so deleting it is the kill switch. Inbound calls to the number keep working, within the daily limits.
+2. **Secrets.** `npx wrangler secret put ANTHROPIC_API_KEY`, then `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `ACCESS_CODES` and, to remember returning callers, `CALLER_MEMORY_KEY` (or **Settings > Variables and Secrets** in the dashboard). Never commit them. `ACCESS_CODES` is a comma-separated list of codes for the try-it page (at least 8 letters or digits each; case, spaces and dashes are ignored). While it's unset, "Call me" and the test text are switched off, so deleting it is the kill switch. Inbound calls to the number keep working, within the daily limits.
 3. **Settings.** Set `TWILIO_PHONE_NUMBER` in `wrangler.jsonc` (or the dashboard) to the drill number. The other `vars` have sensible defaults.
 4. **Twilio.** Upgrade the account (Conversation Relay isn't on trial accounts) and accept the Predictive and Generative AI/ML Features Addendum in the Twilio Console's Voice settings. Buy a number for the drill and set its **A call comes in** webhook to `https://scam-gym.<your-subdomain>.workers.dev/twiml` (HTTP POST).
 5. Ring the number.
@@ -106,6 +106,16 @@ npm run typecheck
 | `WRONG_CODES_PER_DAY` | `10` | Wrong access codes one visitor (by IP) may try a day; 200 in total shuts the gate for the day. |
 | `PUBLIC_BASE_URL`, `SCORECARD_DAYS` | the workers.dev URL, `30` | Scorecard links are `PUBLIC_BASE_URL/s/<id>`; unset means no page, just a texted summary. Records delete themselves after `SCORECARD_DAYS`. |
 | `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |
+| `MEMORY_DAYS` | `90` | How long a caller's memory is kept after their latest drill (see "Caller memory"). |
+| `TWILIO_MEMORY_STORE_ID` | empty | A Twilio Conversation Memory store (`mem_store_...`). Empty means memory is kept only in Scam Gym's own store. |
+
+## Caller memory
+
+Scam Gym can remember returning callers, so the next drill is one they haven't done, Julie expects their old defence (in character she is still a stranger), and Sam welcomes them back and compares with last time. What is kept, and why, is in [`../agent/memory/README.md`](../agent/memory/README.md); how it is shown to Julie and Sam is in [`../agent/memory/caller-notes.md`](../agent/memory/caller-notes.md).
+
+- **Switch it on** with the `CALLER_MEMORY_KEY` secret: any long random string (for example `openssl rand -hex 32`). It keys the hash that names each caller's record in the `CallerMemoryStore` Durable Object, so the number itself is never stored there. Without it, Scam Gym remembers nobody and Sam has no `forget_me` tool. Changing it forgets everyone.
+- **Twilio Conversation Memory** (optional, used alongside our own store). In the new Twilio Console, under Conversations, create a Memory store in the account that owns the drill number. Give it a `Contact` trait group whose `phone` trait is an identifier (phone normalisation), and a `ScamGym` trait group with `drills` (string), `lastCallAt` (integer) and `calls` (integer). Put the store's `mem_store_...` id in `TWILIO_MEMORY_STORE_ID`. The server uses `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` if they are set, otherwise the account SID and auth token.
+- **How it behaves:** at the start of a call, both stores are read while the welcome plays (at most 1.5 seconds), and the newer answer is used. If neither answers, the drill starts fresh. After the call, the drill is written to both. `forget_me` deletes it from both. Logs show `memory.recalled` (with the source), `memory.remembered` and `memory.forgotten`, never the number.
 
 ## Not yet verified on a live call
 
