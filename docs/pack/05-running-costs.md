@@ -8,6 +8,13 @@ status: "December 2026. Prices are Twilio's and Anthropic's published pay-as-you
 
 <p class="lede">A five-minute drill to a UK mobile costs about 65 US cents, roughly 50p. There is no fixed cost beyond a $1.15-a-month phone number, because the server runs on Cloudflare's free plan and the web page uses hosting we already pay for.</p>
 
+<div class="stats">
+<div class="stat"><b>$0.65</b><span>per five-minute drill to a UK mobile</span></div>
+<div class="stat"><b>$1.15</b><span>a month in fixed costs</span></div>
+<div class="stat"><b>$0</b><span>for the server, on Cloudflare's free plan</span></div>
+<div class="stat"><b>£2,300</b><span>average loss per UK scam case</span></div>
+</div>
+
 ## One drill, five minutes, to a UK mobile
 
 This is the most expensive common case: the server rings a UK mobile from our US number and sends two texts (the code and the scorecard link).
@@ -58,7 +65,7 @@ A realistic judging load (say 100 drills in total) costs around **$65**.
 | 1,000 | about $650 | $0.65 |
 | 10,000 | about $6,500, plus Workers Paid at $5 a month | $0.65 |
 
-For a bank or charity, the comparison that matters is the cost of a scam. In 2025, UK victims of authorised push payment fraud lost £576.4 million across 248,070 cases, about **£2,300 per case** on average ([UK Finance Annual Fraud Report 2026](https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2026-press-release)). If one drill in a few thousand prevents one loss, the drills pay for themselves.
+For a bank or charity, the comparison that matters is the cost of a scam. In 2025, UK victims of authorised push payment fraud lost £576.4 million across 248,070 cases, about **£2,300 per case** on average ([UK Finance Annual Fraud Report 2026](https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2026-press-release)). **If one drill in a few thousand prevents one loss, the drills pay for themselves.**
 
 ## Where the money goes, and how we'd cut it
 

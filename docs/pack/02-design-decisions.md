@@ -9,9 +9,24 @@ layout: decisions
 
 <p class="lede">Every choice below was made for one of three reasons: to make the call feel like a real person is on the line, to keep it safe, or to keep it nearly free to run. Where a choice cost us something, we say so.</p>
 
+<div class="glance">
+
+<div class="glance-title">The four decisions that matter most</div>
+
+- **Conversation Relay does the listening, speaking and turn-taking** (decision 3), so the call feels natural and our server only handles text.
+- **No dead air** (decision 4): replies stream word by word, opening lines are scripted, and a natural filler covers any slow reply.
+- **The server, not the AI, decides who won** (decision 6). Claude never sees the code.
+- **Sophie never pretends to be a real organisation** (decision 8), so the drill is realistic without deceiving anyone about who is calling.
+
+</div>
+
+Each decision is tagged with the judging criteria it serves most.
+
 ## The idea
 
 ### 1. A scam caller as the character
+
+<p class="crit">Innovation · Potential impact</p>
 
 **We chose:** a voice-first character (Track 2) whose job is to be convincing, so that you can practise beating her.
 
@@ -20,6 +35,8 @@ layout: decisions
 **What we gave up:** a scam caller needs careful guardrails (see the safety document), and some people will find the call uncomfortable. The welcome message and the kind coach are there for that.
 
 ### 2. A real code, read out loud, as the test
+
+<p class="crit">Design · Innovation</p>
 
 **We chose:** to end every drill the same way. Sophie texts you a real one-time code and asks for it back.
 
@@ -31,6 +48,8 @@ layout: decisions
 
 ### 3. Twilio Conversation Relay, not raw audio streams
 
+<p class="crit">Technological implementation · Design</p>
+
 **We chose:** Conversation Relay, which handles speech recognition, the voice, turn-taking and interruptions, and sends our server plain text.
 
 **Why:** natural turn-taking is the hardest part of a voice agent and the part people notice most. Conversation Relay gives us proven turn detection, interruption handling and the option to ignore "mm-hm" backchannels, so we could spend our time on the character instead of on audio plumbing. Text messages are tiny, which keeps the server fast and cheap. It also lets us switch voices mid-call (decision 5).
@@ -38,6 +57,8 @@ layout: decisions
 **What we gave up:** we never hear the caller's tone of voice, so the coach can't comment on how nervous someone sounded, only on what they said.
 
 ### 4. Streaming everything, and never leaving dead air
+
+<p class="crit">Design · Technological implementation</p>
 
 **We chose:** to stream Claude's reply to Twilio a few words at a time; to script Sophie's opening line and the coach's first line; and to have Sophie say "Okay." or "Right." if her reply hasn't started within a second.
 
@@ -47,6 +68,8 @@ layout: decisions
 
 
 ### 5. One call, two characters
+
+<p class="crit">Design · Innovation</p>
 
 **We chose:** to keep the scammer and the coach on the same call, switching voice with Conversation Relay's dynamic configuration.
 
@@ -58,6 +81,8 @@ layout: decisions
 
 ### 6. The server decides who won, not the AI
 
+<p class="crit">Technological implementation · Innovation</p>
+
 **We chose:** to have the server create the code, text it, and listen for its digits in what you say. Claude never sees the code.
 
 **Why:** an AI judging its own game could be argued with, flattered or confused. A fixed check can't. It understands digits said in any way ("four eight double two"), and it means a loss is always a fact. We also stop Sophie giving up in the same breath as sending the code, so every caller faces the real pressure.
@@ -66,6 +91,8 @@ layout: decisions
 
 ### 7. Two Claude models: a fast one for Sophie, a careful one for the coach
 
+<p class="crit">Technological implementation · Design</p>
+
 **We chose:** Claude Haiku 5.5 for Sophie and Claude Sonnet 5.5 for the coach, with thinking turned off and the effort setting low for speed, and with prompt caching on.
 
 **Why:** Sophie's replies must start fast and stay short and in character, which is exactly what Haiku 5.5 is built for. The coach has a harder job: reading the whole transcript, picking out the moments that matter, and explaining kindly. Sonnet 5.5 does that better, and a slightly longer pause is natural for a coach. Caching the instructions and the growing conversation keeps both fast and cheap.
@@ -73,6 +100,8 @@ layout: decisions
 **What we gave up:** two models to tune instead of one.
 
 ### 8. Fictional organisations, real shops
+
+<p class="crit">Potential impact</p>
 
 **We chose:** Sophie never names a bank, courier, internet provider or tech company. She says "your bank" or "the delivery team". Well-known shops appear only as the place a payment was made or a parcel was ordered from.
 
@@ -84,6 +113,8 @@ layout: decisions
 
 ### 9. Cloudflare Workers and Durable Objects for the server
 
+<p class="crit">Technological implementation</p>
+
 **We chose:** to run the call server on Cloudflare's free plan, with one Durable Object (a small private "room") per call.
 
 **Why:** Conversation Relay needs a public, always-on, secure WebSocket address. Our web host can't accept those. Cloudflare can, for free. A Durable Object per call is a natural fit: it holds one conversation's state, can sleep between messages (the "hibernation" feature) so it costs nothing while waiting, and disappears when the call ends.
@@ -91,6 +122,8 @@ layout: decisions
 **What we gave up:** the free plan allows only 10 milliseconds of computing per message. We measured every type of message, kept the code lean, and "warm up" the AI library while the welcome message plays so the first reply doesn't run over. Workers Paid ($5 a month) is the fallback if live calls ever hit the limit.
 
 ### 10. A simple static try-it page
+
+<p class="crit">Design · Presentation</p>
 
 **We chose:** a single HTML page on the hosting we already pay for, with a "Call me" button that asks the server to ring you.
 
@@ -101,6 +134,8 @@ layout: decisions
 
 ### 11. Texts from "ScamGym" in the UK; on-screen codes in the US
 
+<p class="crit">Technological implementation · Design</p>
+
 **We chose:** to send UK texts from the alphanumeric sender name "ScamGym", and to show US callers their code and scorecard link on the try-it page instead of texting them.
 
 **Why:** UK mobile networks reject texts from overseas numbers, and a named sender is clearer and more honest anyway. Texting US phones needs a US business registration, and verification for toll-free numbers can take weeks. Showing the code on screen keeps the drill working for US judges at no cost.
@@ -108,6 +143,8 @@ layout: decisions
 **What we gave up:** US callers don't get the real "a text just arrived" moment.
 
 ### 12. A private web page for the scorecard, not an app
+
+<p class="crit">Design · Potential impact</p>
 
 **We chose:** to text a link to a scorecard page rather than build an app or ask people to log in.
 
@@ -118,6 +155,8 @@ layout: decisions
 ## How we built it
 
 ### 13. Built with tests, not just demos
+
+<p class="crit">Technological implementation</p>
 
 **We chose:** to test the call engine without making real calls: around 50 automated tests, a full end-to-end drill run through the real Cloudflare runtime against pretend versions of Twilio and Claude, and a script that measures the computing time of every message. They run on every change in GitHub Actions.
 

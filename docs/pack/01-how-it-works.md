@@ -9,7 +9,24 @@ date: December 2026
 
 <p class="lede">Scam Gym rings you with a convincing AI scam caller called Sophie. Partway through the call she texts you a real one-time code and pushes you to read it back. Read it out and she wins. Refuse, say you'll check for yourself, or hang up, and you win. Then the voice changes to a friendly coach, who talks you through the red flags, and you get a text with a private link to your scorecard.</p>
 
-> **In short:** it is a fire drill for scam calls. You practise the one move that matters, saying no and hanging up, on a real phone, under real pressure, with nothing at stake.
+<div class="glance">
+
+<div class="glance-title">At a glance</div>
+
+- **A fire drill for scam calls.** Practise saying no and hanging up, on a real phone, under real pressure, with nothing at stake.
+- **A real call, not a chatbot.** Sophie rings your phone, handles interruptions and objections, and texts you a real code.
+- **A fair test.** Read the code out and she wins. **The server, not the AI, checks**, and Claude never sees the code.
+- **Two characters, one call.** The scammer hands over to a kind coach, then you get a private scorecard.
+- **Safe by design.** She never pretends to be a real company and only ever asks for a harmless practice code.
+
+</div>
+
+<div class="stats">
+<div class="stat"><b>3</b><span>common phone scams to practise</span></div>
+<div class="stat"><b>1 call</b><span>scammer, then coach</span></div>
+<div class="stat"><b>0</b><span>real companies impersonated</span></div>
+<div class="stat"><b>30 days</b><span>then the scorecard deletes itself</span></div>
+</div>
 
 ## Why it matters
 
@@ -113,13 +130,13 @@ The thing that makes a voice agent feel human is speed. Every time you stop talk
 
 ![One turn of conversation. Your words travel as text, Claude's reply streams back word by word, and Twilio starts speaking as soon as the first words arrive.](diagrams/one-turn.svg)
 
-Two choices keep it fast. First, only **text** travels between Twilio and our server, never audio, so each message is tiny. Second, everything **streams**: Claude sends its reply a few words at a time, we pass each piece straight to Twilio, and Twilio starts speaking the first words while Claude is still writing the rest. Sophie's opening line and the coach's first line are written in advance, so they play with no wait at all.
+Two choices keep it fast. First, only **text** travels between Twilio and our server, never audio, so each message is tiny. Second, everything **streams**: Claude sends its reply a few words at a time, we pass each piece straight to Twilio, and **Twilio starts speaking the first words while Claude is still writing the rest.** Sophie's opening line and the coach's first line are written in advance, so they play with no wait at all.
 
 ## How the server decides who won
 
 The win or loss is not left to the AI's opinion. When Sophie "sends the code", the server creates the code itself and texts it to you, and **Claude never sees it**. Then, on every turn, the server listens for those digits in what you say. It understands "four eight double two" as well as "4822". If it hears four or more of the code's digits in order, Sophie wins, whatever else is said. Hanging up always counts as a win. A firm refusal is recognised by Sophie, who then hands over to the coach, but she is not allowed to give up in the same breath as sending the code, so you always face the real pressure first.
 
-That makes a loss a fact the server checks rather than the AI's opinion, and no amount of clever talking (from you or from the AI) can change it.
+<p class="pull">A loss is a fact the server checks, not the AI's opinion. No amount of clever talking, from you or from the AI, can change it.</p>
 
 ## Two characters, one call
 
@@ -143,7 +160,3 @@ US mobile networks only deliver texts from registered US senders, so callers on 
 | --- | --- |
 | Conversation Relay | Twilio's service that does the listening, speaking and turn-taking on a phone call, and passes the words to our server as text. |
 | Durable Object | A small, private piece of Cloudflare's network that holds the state of one thing, here one phone call or one scorecard. |
-| Streaming | Sending a reply a few words at a time as it is written, rather than waiting for the whole thing. |
-| Model | The AI that writes the words. We use two Claude models: Haiku 5.5 (fast) and Sonnet 5.5 (thoughtful). |
-| Turn | One go at speaking: you say something, then Sophie replies. |
-| One-time code | The short code a bank or shop texts you to approve something. Scammers ask for it because it lets them take money or control. |

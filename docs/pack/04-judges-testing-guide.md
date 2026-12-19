@@ -8,6 +8,16 @@ status: December 2026
 
 <p class="lede">You will get a phone call from Sophie, a convincing AI scam caller. Your job is to not read out the code she texts you. Then a coach will debrief you, and you'll get a link to your scorecard.</p>
 
+<div class="glance">
+
+<div class="glance-title">If you only try three things</div>
+
+- **Talk over Sophie mid-sentence.** She stops at once and answers what you said.
+- **Ask "Which bank are you from?"** She deflects, as real scammers do, and never names a real company.
+- **Read the code out, or refuse,** then listen to the coach and open your scorecard.
+
+</div>
+
 ## Two ways to start a drill
 
 <div class="cards">

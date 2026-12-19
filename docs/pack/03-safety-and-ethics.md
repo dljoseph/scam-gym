@@ -8,8 +8,6 @@ status: December 2026
 
 <p class="lede">Scam Gym deliberately imitates a criminal. That only makes sense if it can't be used to harm anyone: not the person being drilled, not a real company, and not a stranger whose number someone types in. We designed the safety in from the first line of code, and wherever we could we made it a rule the server enforces rather than a request to the AI.</p>
 
-> **In short:** practice only, by consent; no real organisations; nothing worth stealing; as little data as possible, deleted quickly; and hard limits so it can't be abused or run up a bill.
-
 <div class="redline">
 
 ## Our red line: Sophie never pretends to be a real organisation
@@ -99,10 +97,10 @@ Losing a drill is the point of practice. The coach is warm, explains why the tri
 
 | What | Where it lives | How long |
 | --- | --- | --- |
-| The live conversation | The call's own private "room" on Cloudflare | Deleted when the call ends |
-| The scorecard | A separate private store on Cloudflare, behind a long random link | Deletes itself after 30 days |
+| The live conversation | The call's own private "room" on Cloudflare | **Deleted when the call ends** |
+| The scorecard | A separate private store on Cloudflare, behind a long random link | **Deletes itself after 30 days** |
 | Your phone number | Not on the scorecard. The call limiter keeps only a one-way scrambled (hashed) version, to count calls | Reset every day |
-| Numbers you say | Blanked out of the transcript, logs and scorecard, whether spoken ("four eight two two") or written | Never stored |
+| Numbers you say | Blanked out of the transcript, logs and scorecard, whether spoken ("four eight two two") or written | **Never stored** |
 | Logs | Cloudflare's logs, with digits blanked | Cloudflare's standard log retention |
 
 The scorecard link contains 128 random bits, so it can't be guessed. The page needs no login, tells search engines not to index it, tells browsers not to cache it, and returns "not found" once it expires. It shows the date and the redacted conversation, nothing that identifies you.

@@ -158,3 +158,22 @@ figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 1.8mm; }
 /* The red-line principle box in the safety document */
 .redline { border: 1.5px solid var(--red); border-radius: 12px; padding: 1mm 5mm 2mm; margin: 4mm 0 5mm; background: #fff8f9; }
 .redline h2 { margin-top: 4mm; color: var(--red-ink); }
+
+/* At-a-glance box on a document's first page */
+.glance { background: #eef2fb; border: 1px solid #d5dcef; border-left: 5px solid var(--navy); border-radius: 12px; padding: 3.5mm 5mm 1.5mm; margin: 4mm 0 5mm; break-inside: avoid; }
+.glance-title { font-size: 8pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--red-ink); margin-bottom: 1.5mm; }
+.glance ul { padding-left: 4.5mm; margin-bottom: 2mm; }
+.glance li { font-size: 10.6pt; line-height: 1.45; margin: 1.4mm 0; }
+
+/* Key-number tiles */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 0 0 5mm; break-inside: avoid; }
+.stat { background: var(--navy); color: #c9d1e6; border-radius: 10px; padding: 3mm 3.5mm; font-size: 8.4pt; line-height: 1.3; }
+.stat b { display: block; font-family: "Inter Display", Inter, sans-serif; font-size: 19pt; font-weight: 800; color: #fff; line-height: 1.1; margin-bottom: 1mm; }
+.stat:nth-child(1) b { color: var(--teal); }
+.stat:nth-child(3) b { color: var(--amber); }
+
+/* Pull quote */
+.pull { font-family: "Inter Display", Inter, sans-serif; font-size: 13.5pt; font-weight: 700; line-height: 1.35; color: var(--navy); border-left: 4px solid var(--red); padding: 1mm 0 1mm 4.5mm; margin: 4mm 0 5mm; break-inside: avoid; }
+
+/* Judging-criteria tag under a decision heading */
+.crit { font-size: 7.6pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-ink); margin: -1mm 0 2mm; }
