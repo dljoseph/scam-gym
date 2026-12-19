@@ -81,6 +81,7 @@ async function main() {
     model: "claude-sonnet-5-5",
     scammerModel: "claude-haiku-5-5",
     fillerAfterMs: 1000,
+    scorecardDays: 30,
     effort: "low" as const,
     scammerVoice: "a",
     coachVoice: "b",

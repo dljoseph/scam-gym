@@ -2,7 +2,9 @@
 // (server-sent events), used by the unit tests, the end-to-end test and the
 // CPU measurement. Each scripted reply is consumed by one request.
 //
-// reply = { text?: string[], tools?: [{ name, input }], stop?: "end_turn" | "tool_use" | "refusal", chunkDelayMs?: number }
+// reply = { text?: string[], tools?: [{ name, input }], stop?: "end_turn" | "tool_use" | "refusal", chunkDelayMs?: number, json?: object }
+// A non-streaming request (the after-call analysis) gets a plain JSON message
+// whose text is `json` (or the text chunks) serialised.
 
 let nextId = 1;
 
@@ -48,6 +50,20 @@ export function sseEvents(reply) {
   return events;
 }
 
+export function jsonMessage(reply) {
+  const text = reply.json !== undefined ? JSON.stringify(reply.json) : (reply.text ?? []).join("");
+  return {
+    id: `msg_mock_${nextId++}`,
+    type: "message",
+    role: "assistant",
+    model: "mock",
+    content: [{ type: "text", text }],
+    stop_reason: reply.stop ?? "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: 900, output_tokens: 120 },
+  };
+}
+
 export function sseStream(reply, signal) {
   const encoder = new TextEncoder();
   const events = sseEvents(reply);
@@ -79,6 +95,12 @@ export function mockClaudeFetch(script) {
     const reply = script.shift() ?? { text: ["Sorry, could you say that again?"] };
     const signal = init?.signal;
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (!body.stream) {
+      return new Response(JSON.stringify(jsonMessage(reply)), {
+        status: 200,
+        headers: { "content-type": "application/json", "request-id": "req_mock" },
+      });
+    }
     return new Response(sseStream(reply, signal), {
       status: 200,
       headers: { "content-type": "text/event-stream", "request-id": "req_mock" },

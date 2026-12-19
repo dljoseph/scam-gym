@@ -12,6 +12,7 @@ It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/c
 | `GET /relay` | Conversation Relay | WebSocket. The URL carries a signed, call-bound token (30 minutes), so nobody else can open a socket and spend Claude tokens. Handed to the call's Durable Object. |
 | `POST /call` | "Call me" button | Twilio rings the visitor. E.164 numbers only, an allow list of country prefixes (`+1,+44`), 3 calls per number and 50 per day, CORS for the landing page. |
 | `POST /test-sms` | You, before a test call | Texts one fixed message (`{"to": "+44..."}`) to check texts arrive. Same guards as `/call`, 2 texts per number per day. |
+| `GET /s/:id` | The caller, from the end-of-call text | The call's scorecard page: outcome, the redacted drill as a timeline with red flags and good moves marked, and tips. The id is 128 random bits, so the link can't be guessed; no login. `noindex`, `no-store`, a strict CSP, and 404 once it expires. |
 | `GET /health` | You | Liveness check. |
 
 ## How a call flows
@@ -19,10 +20,12 @@ It started as a port of Twilio's Anthropic Conversation Relay starter ([pkamp3/c
 1. **Setup.** The Durable Object (named by `CallSid`) accepts the socket with the Hibernation API. On Conversation Relay's `setup` message it switches the voice to the scammer (Dynamic Configuration `config` message) and speaks a scripted opening line straight away, so there's no model round trip before the first words.
 2. **Scam phase.** Each caller turn goes to Claude with streaming on; text deltas go to Twilio as `{"type":"text","token":…,"last":false}` the moment they arrive. Claude has two tools:
    - `send_security_code` texts the caller a six-digit code. **Claude never sees the code.**
-   - `end_drill(outcome)` ends the drill when the caller refuses (a win) or asks to stop.
+   - `end_drill(outcome)` ends the drill when the caller refuses (a win) or asks to stop. One tool call per reply, and a refusal isn't accepted in the same breath as sending the code: the caller has to say something first, so Sophie keeps pressing for the code.
 3. **Code check.** The server, not Claude, decides whether the caller read the code out: it turns their words into digits ("four eight double two…") and looks for four or more digits of the code in order. That's deterministic and can't be talked around.
-4. **Coach phase.** On any ending, the server switches voice to the coach, plays a scripted handover line while Claude starts the debrief, and gives the coach the timestamped transcript (digits redacted). The coach can `send_scorecard` (SMS) and `end_call`.
-5. **Hang-up.** If the caller hangs up mid-drill they win; a scorecard is texted if the coach hadn't sent one. Then the Durable Object deletes everything it stored about the call.
+4. **Coach phase.** On any ending, the server switches voice to the coach, plays a scripted handover line while Claude starts the debrief, and gives the coach the timestamped transcript (digits redacted). The coach can `send_scorecard` (it saves the coach's headline and tip for the scorecard) and `end_call`.
+5. **Hang-up.** If the caller hangs up mid-drill they win. The server then asks the scammer's model (non-streaming, structured JSON) to mark the red flags and good moves against moments in the redacted transcript, stores a scorecard in its own `ScorecardStore` Durable Object, and texts the caller a link to it. If the analysis fails the page still works, without the marked moments; if storing fails, a plain-text scorecard is texted instead. Then the call's Durable Object deletes everything it stored about the call.
+
+The scorecard holds no phone number, digits in the transcript are redacted (written and spoken), and its Durable Object deletes itself with an alarm after `SCORECARD_DAYS`.
 
 Interruptions: Conversation Relay's `interrupt` message cancels the reply in flight. The next request tells Claude what the caller actually heard, as a note on the caller's next turn, so the conversation history stays append-only (which Claude Sonnet 5.5 requires for its thinking blocks).
 
@@ -95,6 +98,7 @@ npm run typecheck
 | `TURN_EOT_THRESHOLD`, `SPEECH_TIMEOUT_MS` | `0.7`, `1200` | Turn detection tuning (`eotThreshold`, `speechTimeout`). Lower values end the caller's turn sooner; Twilio's defaults are 0.8 and 2,000 ms. Leave unset to keep them. |
 | `MAX_CALL_SECONDS`, `MAX_SCAM_TURNS` | `600`, `14` | |
 | `ALLOWED_DIAL_PREFIXES`, `CALLS_PER_NUMBER_PER_DAY`, `CALLS_PER_DAY`, `ALLOWED_ORIGINS` | `+1,+44`, `3`, `50`, the landing page | Guard rails for `POST /call`. |
+| `PUBLIC_BASE_URL`, `SCORECARD_DAYS` | the workers.dev URL, `30` | Scorecard links are `PUBLIC_BASE_URL/s/<id>`; unset means no page, just a texted summary. Records delete themselves after `SCORECARD_DAYS`. |
 | `VALIDATE_TWILIO_SIGNATURES` | `true` | Leave on. |
 
 ## Not yet verified on a live call
