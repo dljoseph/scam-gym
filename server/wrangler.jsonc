@@ -27,9 +27,10 @@
   "vars": {
     // E.164 Twilio number that callers ring and that sends the drill texts.
     "TWILIO_PHONE_NUMBER": "+17792047816",
-    // Messaging Service with the alphanumeric sender "ScamGym", used to text
+    // Messaging Service (in the "Scam Gym" Twilio subaccount) with the
+    // alphanumeric sender "ScamGym", used to text
     // UK (and other non-US) numbers. Not a secret.
-    "TWILIO_MESSAGING_SERVICE_SID": "MG947f434408eac10dd44ff3efd75a54c2",
+    "TWILIO_MESSAGING_SERVICE_SID": "MGec6efe6367c4adcbbb4308f48d82d5d7",
     // Coach model; the scammer uses a faster model so her replies start sooner.
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "SCAMMER_MODEL": "claude-haiku-5-5",
