@@ -21,6 +21,7 @@ import {
   type DrillOutcome,
 } from "./prompts";
 import { localeFor, pickScenario, type Scenario } from "./locale";
+import { timeOfYear } from "./season";
 import { generateCode, readOutCode, redact, spokenDigits } from "./text";
 
 export type Phase = "scam" | "coach" | "done";
@@ -42,6 +43,8 @@ export interface DrillState {
   /** This call's story: which shops and amounts the scammer mentions. */
   scenario?: Scenario;
   outcome?: DrillOutcome;
+  /** The drill's transcript as it stood at the handover, for the coach's prompt. */
+  coachTranscript?: string;
   code?: string;
   codeSentAt?: number;
   scamTurns: number;
@@ -308,7 +311,8 @@ export class Drill {
       transcript: [],
       scorecardSent: false,
     };
-    s.scenario = pickScenario(localeFor(s.callerNumber), this.deps.random);
+    const locale = localeFor(s.callerNumber);
+    s.scenario = { ...pickScenario(locale, this.deps.random), when: timeOfYear(locale.region, new Date(s.startedAt)) };
     this.state = s;
     this.switchVoice(s, "scammer");
     // A scripted opening line: no model round trip before the first words.
@@ -319,6 +323,7 @@ export class Drill {
       direction: msg.direction ?? "unknown",
       merchant: s.scenario.charge.merchant,
       testMerchant: s.scenario.testMerchant,
+      season: s.scenario.when?.season?.name ?? null,
     });
     await this.deps.warmUp?.().catch((err) => this.deps.log("warmup.failed", { error: String(err) }));
   }
@@ -418,7 +423,8 @@ export class Drill {
     const system =
       s.phase === "scam"
         ? scammerSystemPrompt(locale, scenario)
-        : coachSystemPrompt(locale, scenario, s.outcome ?? "timed_out", transcriptText(s));
+        : // Frozen at the handover, so the system prompt (and its cache) stays the same all debrief.
+          coachSystemPrompt(locale, scenario, s.outcome ?? "timed_out", s.coachTranscript ?? transcriptText(s));
     const tools = s.phase === "scam" ? SCAM_TOOLS : COACH_TOOLS;
     const { effort, fillerAfterMs } = this.deps.settings;
     const model = s.phase === "scam" ? this.deps.settings.scammerModel : this.deps.settings.model;
@@ -662,6 +668,7 @@ export class Drill {
     if (!this.isCurrent(turnId)) return;
     s.outcome = outcome;
     s.phase = "coach";
+    s.coachTranscript = transcriptText(s);
     this.deps.log("drill.ended", { outcome, scamTurns: s.scamTurns, seconds: this.elapsed(s) });
 
     const handover = COACH_HANDOVER_LINES[outcome];

@@ -43,11 +43,26 @@ describe("drill setup", () => {
     await h.setup();
     await h.say("Hello?");
     const system = h.claude.requests[0].body.system[0].text as string;
-    expect(h.stored?.scenario).toEqual({ testMerchant: "Apple", charge: LOCALES.GB.charges[0] });
+    expect(h.stored?.scenario).toMatchObject({ testMerchant: "Apple", charge: LOCALES.GB.charges[0] });
     expect(system).toContain("small test charge of one pound at Apple");
     expect(system).toContain("six hundred and forty-nine pounds ninety-nine at Amazon on a new iPhone");
     expect(system).toContain("You never claim to be from, work for or speak for any shop");
     expect(h.logs.find((l) => l.event === "drill.started")?.data).toMatchObject({ merchant: "Amazon" });
+    expect(system).toMatch(/Today is \w+ \d+ \w+\./);
+  });
+
+  it("keeps the coach's system prompt the same all debrief, so it can be cached", async () => {
+    const h = createHarness([
+      { text: ["Fine, it's your money."], tools: [{ name: "end_drill", input: { outcome: "refused", reason: "x" } }] },
+      { text: ["First red flag."] },
+      { text: ["Second red flag."] },
+    ]);
+    await h.setup();
+    await h.say("I'll call my bank myself.");
+    await h.say("What else?");
+    const [first, second] = h.claude.requests.slice(1).map((r) => r.body.system[0].text);
+    expect(first).toContain("<transcript>");
+    expect(second).toBe(first);
   });
 
   it("texts the dialled number on outbound calls", async () => {

@@ -94,6 +94,8 @@ async function handleTwiml(request: Request, env: Env): Promise<Response> {
       transcriptionProvider: s.transcriptionProvider,
       speechModel: s.speechModel,
       turnDetection: s.turnDetection,
+      eotThreshold: s.eotThreshold,
+      speechTimeoutMs: s.speechTimeoutMs,
       hints: "fraud team,security code,scam,bank",
     }),
   );

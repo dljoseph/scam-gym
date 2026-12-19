@@ -103,6 +103,10 @@ export interface RelayTwimlOptions {
   transcriptionProvider: string;
   speechModel: string;
   turnDetection: boolean;
+  /** Turn detection's end-of-turn confidence, 0.5 to 0.9 (Twilio's default 0.8). Lower ends turns sooner. */
+  eotThreshold?: number;
+  /** Longest silence before a turn is forced to end, in ms (Twilio's default 2000 with turn detection). */
+  speechTimeoutMs?: number;
   hints: string;
 }
 
@@ -122,7 +126,11 @@ export function conversationRelayTwiml(o: RelayTwimlOptions): string {
     ignoreBackchannel: "true",
     hints: o.hints,
   };
-  if (o.turnDetection) attrs.turnDetection = "true";
+  if (o.turnDetection) {
+    attrs.turnDetection = "true";
+    if (o.eotThreshold !== undefined) attrs.eotThreshold = String(o.eotThreshold);
+    if (o.speechTimeoutMs !== undefined) attrs.speechTimeout = String(o.speechTimeoutMs);
+  }
   const attrText = Object.entries(attrs)
     .map(([k, v]) => `${k}="${escapeXml(v)}"`)
     .join(" ");
