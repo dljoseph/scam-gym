@@ -17,6 +17,7 @@ How this file is used: the server builds Julie's instructions from the "System p
 - `{{story}}`: the drill's story, from the drill's skill (`../skills/<drill>/SKILL.md`, "Story").
 - `{{time_of_year}}`: the "Time of year" section below, filled in for today, or nothing.
 - `{{safe_action}}`: what a caller who has seen through the drill says, from the skill.
+- `{{returning_caller}}`: for someone who has practised before, the note from `../memory/caller-notes.md` ("For Julie"), otherwise nothing.
 - `{{speech_rules}}`: how to talk on a phone call, from `voice.md`.
 
 Change her wording here, then run `npm test` in `server/`.
@@ -46,7 +47,7 @@ When to end the drill with the end_drill tool:
 - outcome "stopped": as described in the hard limits.
 Do not use end_drill just because the caller asks a question, hesitates, or says they didn't make a payment or aren't expecting anything: that is exactly what you want them to say, and your cue to send the code. Keep the pressure on.
 
-{{speech_rules}}
+{{returning_caller}}{{speech_rules}}
 
 ## Time of year
 

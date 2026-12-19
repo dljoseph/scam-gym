@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { Drill, type DrillState } from "../../src/drill";
 import type { Settings } from "../../src/env";
 import type { ScorecardRecord } from "../../src/scorecard";
+import type { MemoryPort } from "../../src/memory";
 // @ts-expect-error plain JS helper
 import { mockClaudeFetch } from "./mock-claude.mjs";
 
@@ -21,6 +22,7 @@ export const TEST_SETTINGS: Settings = {
   turnDetection: true,
   maxCallSeconds: 600,
   maxScamTurns: 14,
+  memoryDays: 90,
 };
 
 export interface Reply {
@@ -36,6 +38,8 @@ export interface HarnessOptions {
   smsFails?: boolean;
   /** Store scorecard pages (default: off, so texts carry the scorecard). */
   scorecards?: boolean;
+  /** Remember callers between calls (default: off). */
+  memory?: MemoryPort;
 }
 
 export interface Report {
@@ -84,6 +88,8 @@ export function createHarness(script: Reply[], overrides: Partial<Settings> = {}
           }
         : undefined,
       log: (event, data) => logs.push({ event, data }),
+      memory: options.memory,
+      memoryDays: options.memory ? 90 : undefined,
       report: async (callSid, update) => {
         reports.push({ callSid, update: { ...update } });
       },

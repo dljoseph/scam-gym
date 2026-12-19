@@ -16,7 +16,7 @@ import { jsonMessage, sseEvents } from "../helpers/mock-claude.mjs";
 const AUTH_TOKEN = "e2e_test_auth_token";
 const WORKER_PORT = 8799;
 const BASE = `http://127.0.0.1:${WORKER_PORT}`;
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -101,6 +101,7 @@ const vars = {
   CALLS_PER_NUMBER_PER_DAY: "1",
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
   WRONG_CODES_PER_DAY: "4",
+  CALLER_MEMORY_KEY: "e2e-memory-key",
 };
 const CODE = "e2e test code";
 const args = ["wrangler", "dev", "--port", String(WORKER_PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST_DIR, "--log-level", process.env.E2E_LOG_LEVEL ?? "warn"];
@@ -254,6 +255,32 @@ try {
   check("scorecard page is private", page?.headers.get("x-robots-tag")?.includes("noindex") && page?.headers.get("cache-control")?.includes("no-store"));
   const missing = await fetch(`${BASE}/s/AAAAAAAAAAAAAAAAAAAAAA`);
   check("unknown scorecard links 404", missing.status === 404, `status ${missing.status}`);
+
+  // 3b. The same caller rings again: Scam Gym remembers the first drill.
+  // (Straight to the relay socket, since today's limit for this number is used up.)
+  {
+    const sid2 = "CA" + randomBytes(16).toString("hex");
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = createHmac("sha256", AUTH_TOKEN).update(`relay:${sid2}:${ts}`).digest("base64url");
+    const ws2 = new WebSocket(`ws://127.0.0.1:${WORKER_PORT}/relay?call=${sid2}&ts=${ts}&sig=${sig}`);
+    const got = [];
+    ws2.on("message", (d) => got.push(JSON.parse(String(d))));
+    await new Promise((r, j) => {
+      ws2.on("open", r);
+      ws2.on("error", j);
+    });
+    await sleep(300); // the first call's memory is written just after its scorecard text
+    const before = claudeRequests.length;
+    ws2.send(JSON.stringify({ type: "setup", sessionId: "VX2", callSid: sid2, from: CALLER, to: "+15555550100", direction: "inbound", customParameters: {} }));
+    for (let i = 0; i < 80 && !got.some((m) => m.type === "text" && m.last); i++) await sleep(50);
+    ws2.send(JSON.stringify({ type: "prompt", voicePrompt: "Hello, who is this?", lang: "en-GB", last: true }));
+    for (let i = 0; i < 80 && claudeRequests.length === before; i++) await sleep(50);
+    const julie = claudeRequests[before]?.body.system?.[0]?.text ?? "";
+    check("remembers a returning caller in the real Durable Object store", julie.includes("About this caller: they have practised with Scam Gym before (1 drill so far)") && julie.includes("the bank fraud team drill. They read the code out."), julie.slice(julie.indexOf("About this caller"), julie.indexOf("About this caller") + 200));
+    check("gives a returning caller a drill they haven't done", !got.find((m) => m.type === "text" && m.last)?.token?.includes("fraud prevention team at your bank"));
+    ws2.close(1000);
+    await sleep(300);
+  }
 
   // 4. The judges' gate.
   const post = (path, body, headers = {}) =>

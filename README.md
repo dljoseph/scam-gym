@@ -23,6 +23,7 @@ Every drill is a real phone call, and you can hang up at any time.
 3. Mid-call, she texts you a harmless one-time code and pushes you to read it back.
 4. Read it out and you lose. Say you'll check for yourself (ring your bank on the number on your card, check the tracking on the shop's own app, call your provider), refuse, or hang up, and you win.
 5. The voice changes to a friendly coach, who debriefs you on the red flags. When you hang up you get a text with a private link to your scorecard: the call as a timeline, with each red flag marked where it happened, and tips.
+6. Ring again and Scam Gym remembers you: you get a drill you haven't faced, Julie is ready for the defence you used last time, and the coach compares how you did.
 
 ## Who it is for
 
@@ -47,6 +48,7 @@ Julie, Sam and the drills aren't hard-coded. The [`agent/`](agent/README.md) fol
 - Julie never asks you to click a link, visit a website, or download or install anything: the only thing she asks for is the drill's own code.
 - It never asks for or stores real card numbers, PINs or passwords. Spoken digits are redacted from logs and from the scorecard.
 - The scorecard page has an unguessable link, no login, no phone number on it, and deletes itself after 30 days.
+- Scam Gym remembers only how your drills went (which drill, how it ended, a few words on what you did well or missed), never what you said, for 90 days. The coach tells you, and saying "forget me" deletes it at once. Details: [agent/memory](agent/memory/README.md).
 - Scam scripts follow patterns already published in public fraud-awareness guidance.
 - Drill calls only go to people who have asked for one.
 

@@ -8,6 +8,7 @@ export interface Env {
   CALL_LIMITER: DurableObjectNamespace;
   SCORECARDS: DurableObjectNamespace;
   CALL_WATCH: DurableObjectNamespace;
+  CALLER_MEMORY: DurableObjectNamespace;
 
   // Secrets
   ANTHROPIC_API_KEY: string;
@@ -15,6 +16,11 @@ export interface Env {
   TWILIO_AUTH_TOKEN: string;
   /** Judges' access codes for "Call me", comma-separated. Unset = the gate is shut. */
   ACCESS_CODES?: string;
+  /** Secret for the keyed hash that names each caller's memory. Unset = Scam Gym remembers nobody. */
+  CALLER_MEMORY_KEY?: string;
+  /** Optional API key for Twilio Conversation Memory (otherwise the account SID and auth token are used). */
+  TWILIO_API_KEY_SID?: string;
+  TWILIO_API_KEY_SECRET?: string;
 
   // Settings (wrangler.jsonc "vars")
   TWILIO_PHONE_NUMBER: string;
@@ -46,10 +52,15 @@ export interface Env {
   WRONG_CODES_PER_DAY?: string;
   ALLOWED_ORIGINS?: string;
   VALIDATE_TWILIO_SIGNATURES?: string;
+  /** Days a caller's memory is kept after their latest drill. */
+  MEMORY_DAYS?: string;
+  /** Twilio Conversation Memory store (mem_store_...). Unset = only Scam Gym's own store is used. */
+  TWILIO_MEMORY_STORE_ID?: string;
 
   // Test-only overrides: point the Worker at local mock servers.
   ANTHROPIC_BASE_URL?: string;
   TWILIO_API_BASE?: string;
+  TWILIO_MEMORY_BASE?: string;
 }
 
 export interface Settings {
@@ -77,6 +88,8 @@ export interface Settings {
   speechTimeoutMs?: number;
   maxCallSeconds: number;
   maxScamTurns: number;
+  /** Days a caller's memory is kept after their latest drill. */
+  memoryDays: number;
 }
 
 function int(value: string | undefined, fallback: number): number {
@@ -119,6 +132,7 @@ export function settings(env: Env): Settings {
     speechTimeoutMs: inRange(env.SPEECH_TIMEOUT_MS, 600, 5000),
     maxCallSeconds: int(env.MAX_CALL_SECONDS, 600),
     maxScamTurns: int(env.MAX_SCAM_TURNS, 14),
+    memoryDays: int(env.MEMORY_DAYS, 90),
   };
 }
 
