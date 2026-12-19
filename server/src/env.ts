@@ -17,6 +17,8 @@ export interface Env {
   TWILIO_AUTH_TOKEN: string;
   /** Judges' access codes for "Call me", comma-separated. Unset = the gate is shut. */
   ACCESS_CODES?: string;
+  /** Codes for the maintainer's own testing: no per-number or per-browser limit (secret). */
+  TESTER_CODES?: string;
   /** Secret for the keyed hash that names each caller's memory. Unset = Scam Gym remembers nobody. */
   CALLER_MEMORY_KEY?: string;
   /**

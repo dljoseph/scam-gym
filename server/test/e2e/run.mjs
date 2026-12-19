@@ -115,6 +115,7 @@ const vars = {
   PUBLIC_BASE_URL: BASE,
   CALLS_PER_NUMBER_PER_DAY: "1",
   ACCESS_CODES: "E2E-TEST-CODE,SECOND-CODE-99",
+  TESTER_CODES: "E2E-TESTER-CODE",
   WRONG_CODES_PER_DAY: "4",
   CALLER_MEMORY_KEY: "e2e-memory-key",
   // Drills from the browser: a TwiML App and an API key to sign access tokens.
@@ -435,6 +436,14 @@ try {
     check("each access token starts one drill only", replay.includes("already been used") && !replay.includes("ConversationRelay"), replay);
     const secondB = await browserCall({});
     check("browser drills count against the per-browser limit", secondB.status === 429, `status ${secondB.status}`);
+    const testerB = await browserCall({ code: "E2E-TESTER-CODE" });
+    const testerBody = await testerB.json();
+    const testerClaims = JSON.parse(Buffer.from(String(testerBody.token ?? "").split(".")[1] ?? "", "base64url").toString("utf8") || "{}");
+    check(
+      "a tester code skips the per-browser limit, marked in the identity",
+      testerB.status === 200 && /^webt_/.test(testerClaims.grants?.identity ?? ""),
+      `status ${testerB.status}`,
+    );
 
     // The drill itself: the code and the scorecard link go to the page, never by text.
     const relayB = twimlB.match(/url="([^"]+)"/)?.[1]?.replace(/&amp;/g, "&");

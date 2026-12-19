@@ -17,7 +17,9 @@ import type { Region } from "./locale";
 
 /** A browser's ID: 32 hex characters, made by the page with crypto.getRandomValues. */
 const BROWSER_ID = /^[0-9a-f]{32}$/;
-const IDENTITY = /^web_([0-9a-f]{32})_([0-9a-f]{16})$/;
+// "webt_" marks a tester's drill. The identity is signed into the access token
+// by us, and Twilio's signed webhook reports it back, so it can't be forged.
+const IDENTITY = /^web(t?)_([0-9a-f]{32})_([0-9a-f]{16})$/;
 
 export function isBrowserId(value: unknown): value is string {
   return typeof value === "string" && BROWSER_ID.test(value);
@@ -28,16 +30,16 @@ export function newBrowserId(): string {
 }
 
 /** A one-off client identity for one browser drill. */
-export function newBrowserIdentity(browserId: string): { identity: string; nonce: string } {
+export function newBrowserIdentity(browserId: string, tester = false): { identity: string; nonce: string } {
   if (!isBrowserId(browserId)) throw new Error("bad browser id");
   const nonce = hex(8);
-  return { identity: `web_${browserId}_${nonce}`, nonce };
+  return { identity: `web${tester ? "t" : ""}_${browserId}_${nonce}`, nonce };
 }
 
 /** Reads a Twilio "From" such as client:web_<id>_<nonce>; undefined unless it's one of ours. */
-export function parseBrowserCaller(from: string): { browserId: string; nonce: string } | undefined {
+export function parseBrowserCaller(from: string): { browserId: string; nonce: string; tester: boolean } | undefined {
   const m = IDENTITY.exec(from.startsWith("client:") ? from.slice(7) : "");
-  return m ? { browserId: m[1], nonce: m[2] } : undefined;
+  return m ? { browserId: m[2], nonce: m[3], tester: m[1] === "t" } : undefined;
 }
 
 /** How a browser caller is known to the limiter and to caller memory, in place of a phone number. */
