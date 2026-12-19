@@ -119,7 +119,7 @@ Writes every word Julie and the coach say. Julie is played by **Claude Haiku 5.5
 
 ### The web pages
 
-The try-it page (on Hostinger) has the "Call me" button. The scorecard page is served by the Scam Gym server from its private link.
+The try-it page at scamgym.app has the "Call me" button. The Scam Gym server serves it, and the scorecard page from its private link.
 
 </div>
 </div>

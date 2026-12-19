@@ -117,7 +117,7 @@ Each decision is tagged with the judging criteria it serves most.
 
 **We chose:** to run the call server on Cloudflare's free plan, with one Durable Object (a small private "room") per call.
 
-**Why:** Conversation Relay needs a public, always-on, secure WebSocket address. Our web host can't accept those. Cloudflare can, for free. A Durable Object per call is a natural fit: it holds one conversation's state, can sleep between messages (the "hibernation" feature) so it costs nothing while waiting, and disappears when the call ends.
+**Why:** Conversation Relay needs a public, always-on, secure WebSocket address. Ordinary shared web hosting can't accept those. Cloudflare can, for free. A Durable Object per call is a natural fit: it holds one conversation's state, can sleep between messages (the "hibernation" feature) so it costs nothing while waiting, and disappears when the call ends.
 
 **What we gave up:** the free plan allows only 10 milliseconds of computing per message. We measured every type of message, kept the code lean, and "warm up" the AI library while the welcome message plays so the first reply doesn't run over. Workers Paid ($5 a month) is the fallback if live calls ever hit the limit.
 
@@ -125,9 +125,9 @@ Each decision is tagged with the judging criteria it serves most.
 
 <p class="crit">Design · Presentation</p>
 
-**We chose:** a single HTML page on the hosting we already pay for, with a "Call me" button that asks the server to ring you.
+**We chose:** a single HTML page at scamgym.app, served by the same Cloudflare Worker that runs the calls, with a "Call me" button that asks the server to ring you.
 
-**Why:** judges and visitors need a one-tap way in, with no account. Keeping the page static means it can't break under load and costs nothing extra.
+**Why:** judges and visitors need a one-tap way in, with no account. Keeping the page static means it can't break under load, and serving static files from a Worker is free. One address for the page, the calls and the scorecards also means there is only one thing to keep running.
 
 **What we gave up:** no accounts or history. That is deliberate (see the safety document).
 
