@@ -11,11 +11,16 @@ used-by: Julie, Sam, the scorecard
 
 Each call picks a "problem" (`server/src/locale.ts`).
 
-Placeholders: `{{scammer_name}}`; `{{tech_provider}}` ("your broadband provider" or "your internet provider"); `{{tech_service}}` ("broadband" or "internet service"); `{{problem.spoken}}`; `{{tech_check}}`, the safe way to check; `{{code}}` in the text; `{{season_name}}` in "Season example".
+Placeholders: `{{scammer_name}}`; `{{caller_name}}`, a returning caller's first name, in "Opening line with a name"; `{{tech_provider}}` ("your broadband provider" or "your internet provider"); `{{tech_service}}` ("broadband" or "internet service"); `{{problem.spoken}}`; `{{tech_check}}`, the safe way to check; `{{code}}` in the text; `{{season_name}}` in "Season example".
 
 ## Opening line
 
 Hello, this is {{scammer_name}} calling from the technical support team at {{tech_provider}}. Am I speaking with the account holder?
+
+## Opening line with a name
+
+<!-- For a returning caller who agreed to Sam remembering their first name ({{caller_name}}). -->
+Hello, is that {{caller_name}}? This is {{scammer_name}} calling from the technical support team at {{tech_provider}}.
 
 ## Story
 

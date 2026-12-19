@@ -10,6 +10,7 @@
 //   {{name}} or {{a.b}}     the value (a missing value is an error, so typos fail tests)
 //   {{#name}}...{{/name}}   the text inside, only when the value is set and not empty
 //   {{^name}}...{{/name}}   the text inside, only when the value is missing or empty
+//                           (blocks can nest inside a block of a different name)
 //   <!-- ... -->            a note for readers, never sent to the model
 
 export interface AgentDoc {
@@ -93,11 +94,16 @@ const isSet = (v: unknown) => !(v === undefined || v === null || v === false || 
 export function render(template: string, vars: Vars, path = "agent file"): string {
   const blocks = /\{\{([#^])([\w.]+)\}\}([\s\S]*?)\{\{\/\2\}\}/g;
   let out = template;
-  // Resolve blocks first (innermost last-defined is fine: blocks don't nest in our files).
-  out = out.replace(blocks, (_m, kind: string, name: string, inner: string) => {
-    const on = isSet(lookup(vars, name));
-    return (kind === "#" ? on : !on) ? inner : "";
-  });
+  // Resolve blocks first, outermost first, until none are left, so a block can
+  // sit inside a block of another name.
+  for (let pass = 0; pass < 5; pass++) {
+    const next = out.replace(blocks, (_m, kind: string, name: string, inner: string) => {
+      const on = isSet(lookup(vars, name));
+      return (kind === "#" ? on : !on) ? inner : "";
+    });
+    if (next === out) break;
+    out = next;
+  }
   return out.replace(/\{\{([\w.]+)\}\}/g, (_m, name: string) => {
     const v = lookup(vars, name);
     if (v === undefined || v === null) throw new Error(`${path}: no value for {{${name}}}`);

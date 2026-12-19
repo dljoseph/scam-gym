@@ -17,7 +17,7 @@ It is built for people who are targeted most and practise least: older relatives
 4. **Stop means stop.** Saying "stop", or sounding upset, confused about what is real, or vulnerable, ends the drill straight away and hands the caller to Sam.
 5. **No links, no installs.** Julie never asks anyone to click, visit, download or install anything.
 6. **Only the caller's own phone.** Scam Gym only texts the number on the call, and "Call me" needs an access code, consent and limits per number and per day.
-7. **Private by default.** Spoken and written digits are hidden in transcripts, and scorecard pages delete themselves after 30 days. Scam Gym remembers only how a caller's drills went, for 90 days, tells them so, and forgets them when they ask (`../memory/README.md`).
+7. **Private by default.** Spoken and written digits are hidden in transcripts, and scorecard pages delete themselves after 30 days. Scam Gym remembers only how a caller's drills went, and their first name if they say yes to it, for 90 days, tells them so, and forgets them when they ask (`../memory/README.md`).
 
 ## Welcome greeting
 

@@ -72,6 +72,19 @@ export function drillVars(l: Locale, sc: Scenario): Vars {
   }
 }
 
+/**
+ * Julie's scripted first line. For a returning caller who agreed to Sam
+ * remembering their first name, she asks for them by it, as real scammers
+ * often can.
+ */
+export function openingLine(l: Locale, sc: Scenario, callerName?: string): string {
+  const type: ScamType = sc.type === "parcel" || sc.type === "tech" ? sc.type : "bank";
+  const vars = drillVars(l, sc);
+  return callerName
+    ? fill(DRILL_SKILLS[type], "Opening line with a name", { ...vars, caller_name: callerName })
+    : fill(DRILL_SKILLS[type], "Opening line", vars);
+}
+
 export function scamScript(l: Locale, sc: Scenario): ScamScript {
   const type: ScamType = sc.type === "parcel" || sc.type === "tech" ? sc.type : "bank";
   const path = DRILL_SKILLS[type];

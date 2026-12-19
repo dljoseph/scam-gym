@@ -69,6 +69,8 @@ export interface CoachMemory {
   returningCaller?: string;
   /** Set when Scam Gym remembers callers: how many days, for Sam to tell them. */
   memoryDays?: number;
+  /** The first name already remembered for this caller, if any (so Sam doesn't ask again). */
+  name?: string;
   /** What earlier debriefs of this drill have taught Sam (lessons.ts). */
   learned?: string;
   /** A drill from the browser: the scorecard link appears on the page instead of by text. */
@@ -83,7 +85,7 @@ export function coachSystemPrompt(l: Locale, sc: Scenario, outcome: DrillOutcome
     rule: script.rule,
     safe_help: l.safeHelp,
     browser: memory.browser ? "yes" : "",
-    memory_note: memory.memoryDays ? fill("memory/caller-notes.md", "Telling the caller", { days: memory.memoryDays }) : "",
+    memory_note: memory.memoryDays ? fill("memory/caller-notes.md", "Telling the caller", { days: memory.memoryDays, name: memory.name ?? "" }) : "",
   });
   return fill("identity/sam.md", "System prompt", {
     coach_name: COACH_NAME,
@@ -106,11 +108,19 @@ export function reviewSystemPrompt(reviewContext: string, english: string): stri
 /** The bank drill's opening line (each drill's own is in its skill file). */
 export const SCAMMER_OPENING_LINE = fill("skills/bank-fraud-call/SKILL.md", "Opening line", { scammer_name: SCAMMER_NAME });
 
-/** Sam's first words when a drill ends; none after a hang-up, as the caller has gone. */
-export function handoverLine(outcome: DrillOutcome, returning = false): string {
+/**
+ * Sam's first words when a drill ends; none after a hang-up, as the caller has
+ * gone. A returning caller is welcomed back, by `name` if one is remembered.
+ */
+export function handoverLine(outcome: DrillOutcome, returning = false, name?: string): string {
   if (!has("identity/sam.md", `Handover: ${outcome}`)) return "";
-  const greeting = fill("identity/sam.md", returning ? "Greeting for a returning caller" : "Greeting", { coach_name: COACH_NAME });
+  const greeting = fill("identity/sam.md", returning ? "Greeting for a returning caller" : "Greeting", { coach_name: COACH_NAME, name: name ?? "" });
   return fill("identity/sam.md", `Handover: ${outcome}`, { greeting });
+}
+
+/** The cue for Sam to carry straight on from the handover into the debrief. */
+export function handoverNext(returning = false): string {
+  return fill("identity/sam.md", returning ? "Next for a returning caller" : "Next");
 }
 
 /** Sam's handover lines for a first-time caller. */
