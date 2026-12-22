@@ -18,7 +18,7 @@ status: December 2026
 
 </div>
 
-## Two ways to start a drill
+## Three ways to start a drill
 
 <div class="cards">
 <div class="card red">
@@ -37,6 +37,15 @@ Call **+1 779 204 7816** from any phone. You'll get one of the three drills at r
 ### Press "Call me" on the try-it page
 
 Open the try-it page, enter the access code and your mobile number, and press **Call me**. Your phone rings within a few seconds.
+
+</div>
+<div class="card">
+
+<div class="tag">No phone needed</div>
+
+### Call in this browser
+
+On the same page, choose **Call in this browser** and allow the microphone. Your computer becomes the phone, from any country, and the code and scorecard link appear on the page.
 
 </div>
 </div>
@@ -61,13 +70,14 @@ Open the try-it page, enter the access code and your mobile number, and press **
 | Say "Mm-hm" or "Right" while she talks | She carries on: small acknowledgements don't count as interrupting |
 | Push back: "This sounds like a scam" | She stays calm and turns up the pressure, without breaking character |
 | Read out the code, even in words ("four eight double two...") | The server catches it, Julie wins, and the coach takes over |
-| Refuse and say you'll ring your bank yourself | Julie gives up and the coach congratulates you |
+| Refuse and say you'll ring your bank yourself | Julie pushes back a couple of times, as real scammers do, then gives up and the coach congratulates you |
 | Ask the coach a question, such as "How would I know it was really my bank?" | A tailored answer that uses your call as the example |
 | Open the scorecard link | Your call as a timeline, with red flags and good moves marked, and numbers hidden |
+| Ring again from the same number or browser | Scam Gym remembers you: a scam you haven't faced, and the coach compares with last time |
 
 ## Good to know
 
-- **Limits:** each phone number can take 3 drills a day. The count resets at midnight UTC (midnight in the UK, 4 pm Pacific).
+- **Limits:** each phone number, and each browser, can take 3 drills a day. The count resets at midnight UTC (midnight in the UK, 4 pm Pacific).
 - **Length:** a drill takes a few minutes. Calls end automatically after 10 minutes.
 - **Your data:** we don't keep your phone number with your scorecard, numbers you say are blanked out, and the scorecard deletes itself after 30 days.
 - **It stays live** throughout judging, until at least 16 February 2027.
@@ -76,5 +86,6 @@ Open the try-it page, enter the access code and your mobile number, and press **
 ## If something goes wrong
 
 - **No call arrives:** check the number includes the country code (+44 or +1), and that you haven't used today's 3 drills.
+- **Browser call stays silent:** allow the microphone when your browser asks, and check the right speakers are selected.
 - **No text arrives:** tell Julie it hasn't come. You can still practise refusing or hanging up, and the coach and scorecard work as normal.
 - **Anything else:** contact us through the Devpost project page.

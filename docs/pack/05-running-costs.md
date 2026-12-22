@@ -26,6 +26,7 @@ The Claude figure is an estimate (see below); the other figures are Twilio's pub
 Other cases are cheaper:
 
 - **A US judge who rings our number:** receiving the call costs $0.0085 a minute, there are no texts (the code is shown on the try-it page), so a five-minute drill is about **$0.43**.
+- **A drill in the browser:** Twilio's Voice JavaScript SDK costs $0.004 a minute and there are no texts, so a five-minute drill is about **$0.41**, from any country.
 - **A shorter drill:** most of the cost scales with minutes, so a three-minute drill to a UK mobile is about **$0.45**.
 
 ### Why Claude costs so little
@@ -42,7 +43,7 @@ A drill is a few thousand tokens per reply, and most of each request is the same
 | Item | Cost | Notes |
 | --- | --- | --- |
 | Twilio US phone number | $1.15 a month | The drill number, +1 779 204 7816 |
-| Cloudflare Workers, free plan | $0 | Its daily allowances cover a few hundred calls a day, well above our cap of 50 |
+| Cloudflare Workers, free plan | $0 | Its daily allowances cover a few hundred calls a day, well above our daily cap |
 | Web page | $0 | Static files served by the same Cloudflare Worker |
 | Domain name, scamgym.app | $14.20 a year | About $1.18 a month ($8.20 for the first year) |
 | Anthropic API | Pay as you go | A dedicated workspace with a $20 monthly spending cap |
@@ -52,7 +53,7 @@ A drill is a few thousand tokens per reply, and most of each request is the same
 
 Judging runs until mid-February 2027, and judges can call at any time. Three things keep the bill predictable:
 
-1. **Caps:** at most 3 drills per number per day and 50 drills a day in total. If all 50 were five-minute UK drills, that would be about $32 in a day; in practice it will be far less.
+1. **Caps:** at most 3 drills per number (or browser) per day and 25 drills a day in total. If all 25 were five-minute UK drills, that would be about $16 in a day; in practice it will be far less.
 2. **Time limits:** a drill ends after 14 turns in the scam phase or 10 minutes overall.
 3. **A judges' access code** on the try-it page, so the public button can't be used to drain the daily cap.
 
@@ -82,6 +83,7 @@ For a bank or charity, the comparison that matters is the cost of a scam. In 202
 
 - Twilio Conversation Relay pricing: [twilio.com/en-us/products/conversational-ai/pricing](https://twilio.com/en-us/products/conversational-ai/pricing)
 - Twilio voice pricing, US numbers and UK destinations: [twilio.com/en-us/voice/pricing/us](https://www.twilio.com/en-us/voice/pricing/us) and [twilio.com/en-us/voice/pricing/gb](https://www.twilio.com/en-us/voice/pricing/gb)
+- Twilio Voice SDK (browser) calls: listed on [twilio.com/en-us/voice/pricing/us](https://www.twilio.com/en-us/voice/pricing/us)
 - Twilio SMS pricing, UK: [twilio.com/en-us/sms/pricing/gb](https://www.twilio.com/en-us/sms/pricing/gb)
 - Anthropic API pricing for Claude Haiku 5.5 and Claude Sonnet 5.5
 - Cloudflare Workers free plan limits: [developers.cloudflare.com/workers/platform/limits](https://developers.cloudflare.com/workers/platform/limits/)
