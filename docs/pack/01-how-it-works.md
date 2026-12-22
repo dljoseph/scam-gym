@@ -7,14 +7,14 @@ date: December 2026
 
 # How Scam Gym works
 
-<p class="lede">Scam Gym rings you with a convincing AI scam caller called Julie. Partway through the call she texts you a real one-time code and pushes you to read it back. Read it out and she wins. Refuse, say you'll check for yourself, or hang up, and you win. Then the voice changes to a friendly coach, who talks you through the red flags, and you get a text with a private link to your scorecard.</p>
+<p class="lede">Scam Gym rings you with a convincing AI scam caller called Julie. Partway through the call she texts you a real one-time code and pushes you to read it back. Read it out and she wins. Refuse, say you'll check for yourself, or hang up, and you win. Then the voice changes to a friendly coach, who talks you through the red flags, and you get a private link to your scorecard, by text or on the try-it page.</p>
 
 <div class="glance">
 
 <div class="glance-title">At a glance</div>
 
 - **A fire drill for scam calls.** Practise saying no and hanging up, on a real phone, under real pressure, with nothing at stake.
-- **A real call, not a chatbot.** Julie rings your phone, handles interruptions and objections, and texts you a real code.
+- **A real call, not a chatbot.** Julie rings your phone (or you take her call in your browser), handles interruptions and objections, and texts you a real code.
 - **A fair test.** Read the code out and she wins. **The server, not the AI, checks**, and Claude never sees the code.
 - **Two characters, one call.** The scammer hands over to a kind coach, then you get a private scorecard.
 - **Safe by design.** She never pretends to be a real company and only ever asks for a harmless practice code.
@@ -49,7 +49,9 @@ Scam Gym is for:
 3. **The code.** She texts you a genuine six-digit code from "ScamGym" and asks you to read it back, "so the system can confirm it's really you".
 4. **The moment of truth.** If you read out the code, Julie wins. If you refuse, say you'll ring your bank yourself, or hang up, you win.
 5. **The coach.** On the same call, the voice changes. A friendly coach explains what just happened, points out the red flags using your own words, and gives you one rule to remember.
-6. **Your scorecard.** When you hang up, you get a text with a private link: the call as a timeline, with each red flag and each good move marked where it happened, plus tips and the right numbers to ring. The page deletes itself after 30 days.
+6. **Your scorecard.** When you hang up, you get a text with a private link: the call as a timeline, with each red flag and each good move marked where it happened, plus tips and the right numbers to ring. The page deletes itself after 30 days. If you called from your browser, the link appears on the page instead.
+
+**Ring again and Scam Gym remembers you.** You get a scam you haven't faced, Julie is ready for the defence you used last time, and the coach compares how you did. Say "forget me" to the coach and it forgets you at once.
 
 ### The three drills
 
@@ -72,9 +74,9 @@ Each drill is picked at random unless you choose one, and each is localised to y
 
 <div class="tag">On your side</div>
 
-### Your phone
+### Your phone or browser
 
-Any phone in the UK or US. Nothing to install, no app and no account. You either ring the Scam Gym number or press "Call me" on the try-it page.
+Any phone in the UK or US, or a computer's browser anywhere. Nothing to install, no app and no account. You ring the Scam Gym number, press "Call me" on the try-it page, or choose "Call in this browser", which uses your computer's microphone and speakers.
 
 </div>
 <div class="card red">
@@ -83,7 +85,7 @@ Any phone in the UK or US. Nothing to install, no app and no account. You either
 
 ### Phone line and Conversation Relay
 
-Twilio provides the phone number and the call. **Conversation Relay** is the ears and the voice: it turns your speech into text, decides when you have finished speaking, turns our replies back into a natural voice, and stops speaking when you interrupt.
+Twilio provides the phone number and the call. **Conversation Relay** is the ears and the voice: it turns your speech into text, decides when you have finished speaking, turns our replies back into a natural voice, and stops speaking when you interrupt. Browser calls use Twilio's **Voice JavaScript SDK** and reach the same drill.
 
 </div>
 <div class="card red">
@@ -147,12 +149,12 @@ Julie and the coach are on the same phone call. When the drill ends, the server 
 1. The server asks Claude to mark the red flags and good moves against moments in the transcript, with all numbers already hidden.
 2. It saves that as a scorecard behind a long, unguessable link. The scorecard has no phone number on it.
 3. It texts you the link.
-4. The call's own room deletes everything it stored about the call.
+4. The call's own room deletes everything it stored about the call. A short note of how the drill went (which scam, how it ended, with no numbers and no transcript) is kept for 90 days so your next drill can be different, unless you ask the coach to forget you.
 5. The scorecard deletes itself after 30 days.
 
 If anything fails along the way, you still get something useful: a page without the marked moments, or a plain-text summary by text.
 
-US mobile networks only deliver texts from registered US senders, so callers on +1 numbers who start a drill from the try-it page see their code and scorecard link on screen instead.
+US mobile networks only deliver texts from registered US senders, so callers on +1 numbers who start a drill from the try-it page see their code and scorecard link on screen instead. Browser calls work the same way, from any country.
 
 ## Words used in this pack
 
